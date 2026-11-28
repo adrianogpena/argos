@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Gastos do cartão de vale refeição Coverflex -> cofre, pelo MESMO plano diário da importação do e-fatura (cota de gravações do KV).
-// Dados ficam FORA do git: COVERFLEX_DIR (padrão ~/.argos-coverflex)/coverflex-entries.json. O plano é o plan.json do e-fatura (EFATURA_DIR).
+// Dados ficam FORA do git: COVERFLEX_DIR (padrão ~/.argos/coverflex)/coverflex-entries.json. O plano é o plan.json do e-fatura (EFATURA_DIR).
 //
 //   node tools/coverflex.mjs link [--apply]   última parte do plano: liga faturas do e-fatura sem `expenseId` às compras da Coverflex (rode depois de `plan --apply`; pode repetir)
 //   node tools/coverflex.mjs plan [--apply]   simula (ou grava no plan.json do e-fatura) a coleção `expenses` com as compras; as cargas (topup) ficam de fora
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { coverflexRecords, linkCoverflex } from '../lib/coverflex.js';
 
 const [cmd, ...flags] = process.argv.slice(2);
-const cfDir = process.env.COVERFLEX_DIR || join(homedir(), '.argos-coverflex'), efDir = process.env.EFATURA_DIR || join(homedir(), '.argos-efatura');
+const cfDir = process.env.COVERFLEX_DIR || join(homedir(), '.argos/coverflex'), efDir = process.env.EFATURA_DIR || join(homedir(), '.argos/efatura');
 if (cmd !== 'plan' && cmd !== 'link') { console.error('Uso: plan [--apply] | link [--apply]'); process.exit(1); }
 const src = join(cfDir, 'coverflex-entries.json'), planFile = join(efDir, 'plan.json');
 if (!existsSync(src)) { console.error('Falta ' + src); process.exit(1); }

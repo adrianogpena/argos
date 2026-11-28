@@ -15,7 +15,7 @@
 //   node tools/expenses.mjs card <cartao.json> [--apply]   grava gastos do cartão de crédito (source 'card', data da compra): [{date,amount,desc,category,need,label,inst:{n,of,left,last}}]
 //   node tools/expenses.mjs drop <chave> <AAAA-MM> <AAAA-MM> [--apply]   apaga os gastos do extrato com essa chave entre os dois meses (ex.: o pagamento único do cartão que foi detalhado)
 //   node tools/expenses.mjs fuel [--apply]              liga cada abastecimento do Carro ao lançamento de Gastos de mesmo valor (0 a 5 dias) e o recategoriza como Transporte › Combustível (posto dentro de supermercado); simula sem --apply
-//   node tools/expenses.mjs income [--apply]            monta a coleção `income` (entradas de dinheiro: salário, transferências, devoluções, cargas da Coverflex) a partir de bank-lines + ~/.argos-coverflex; simula sem --apply; preserva `skip` marcado na tela
+//   node tools/expenses.mjs income [--apply]            monta a coleção `income` (entradas de dinheiro: salário, transferências, devoluções, cargas da Coverflex) a partir de bank-lines + ~/.argos/coverflex; simula sem --apply; preserva `skip` marcado na tela
 //   node tools/expenses.mjs push <entradas.json>        simulação: mostra o que seria gravado
 //   node tools/expenses.mjs push <entradas.json> --apply   grava no cofre
 //
@@ -249,7 +249,7 @@ if (cmd === 'rules') {
   need();
   const apply = [file, ...flags].includes('--apply');
   const [lines, rules, old] = await Promise.all([call('GET', '/v1/c/bank-lines'), call('GET', '/v1/c/expense-rules'), call('GET', '/v1/c/income')]);
-  let topups = []; try { const j = JSON.parse(readFileSync(join(process.env.COVERFLEX_DIR || join(homedir(), '.argos-coverflex'), 'coverflex-entries.json'), 'utf8')); topups = j.rows || j; } catch { console.log('(sem coverflex-entries.json: cargas da Coverflex ficam de fora)'); }
+  let topups = []; try { const j = JSON.parse(readFileSync(join(process.env.COVERFLEX_DIR || join(homedir(), '.argos/coverflex'), 'coverflex-entries.json'), 'utf8')); topups = j.rows || j; } catch { console.log('(sem coverflex-entries.json: cargas da Coverflex ficam de fora)'); }
   const recs = incomeRecords(lines.items, new Set(rules.items.filter(r => r.skip).map(r => r.id)), topups, new Map(old.items.map(x => [x.id, x])));
   const by = new Map(); for (const r of recs) { const v = by.get(r.kind) || { n: 0, t: 0 }; v.n++; v.t += r.amount; by.set(r.kind, v); }
   console.log(`${recs.length} entradas (já gravadas: ${old.items.length})`);

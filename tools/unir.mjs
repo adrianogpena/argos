@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Rede da UNIR (duração das viagens e paradas do mesmo lugar) -> cofre, coleção `unir-net`. Lógica em lib/unir-net.js.
-// Dado público de transporte, mas fica fora do git: o cache vai em ~/.argos-unir/.
+// Dado público de transporte, mas fica fora do git: o cache vai em ~/.argos/unir/.
 //
-//   node tools/unir.mjs scan [AAAA-MM-DD]        lê os horários de todas as paradas da UNIR (uns 2000 pedidos, 8 por vez) e guarda em ~/.argos-unir/stops.json
+//   node tools/unir.mjs scan [AAAA-MM-DD]        lê os horários de todas as paradas da UNIR (uns 2000 pedidos, 8 por vez) e guarda em ~/.argos/unir/stops.json
 //   node tools/unir.mjs build [--from stops.json] monta a rede e mostra o resumo (tamanhos, linhas, grupos)
 //   node tools/unir.mjs push [--from stops.json] [--apply]   grava a rede no cofre (simula sem --apply); refaça de vez em quando, os horários mudam
 //
@@ -14,7 +14,7 @@ import { buildNet, netRecords } from '../lib/unir-net.js';
 
 const args = process.argv.slice(2), cmd = args[0], flags = args.filter(a => a.startsWith('--')), pos = args.slice(1).filter(a => !a.startsWith('--'));
 const apply = flags.includes('--apply'), fromIdx = args.indexOf('--from');
-const DIR = join(homedir(), '.argos-unir'), STOPS = join(DIR, 'stops.json'), UNIR = 'https://paragens.amp.pt';
+const DIR = join(homedir(), '.argos/unir'), STOPS = join(DIR, 'stops.json'), UNIR = 'https://paragens.amp.pt';
 const url = (process.env.VAULT_URL || '').replace(/\/$/, ''), token = process.env.VAULT_TOKEN;
 
 async function stop(id, date) {

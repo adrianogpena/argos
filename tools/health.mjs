@@ -5,7 +5,7 @@
 //   node tools/health.mjs list [membro]                   laudos e último resultado de cada exame
 //
 // O JSON é montado pelo Claude lendo o PDF: { member, exam:{date,issued,lab,place,episode}, results:[{test,date,value|text,cmp,low,high,highExcl,refText,flag}] }.
-// Colunas "resultados históricos" do laudo entram como resultados de datas antigas. Guardar o JSON em ~/.argos-health/ (fora do git).
+// Colunas "resultados históricos" do laudo entram como resultados de datas antigas. Guardar o JSON em ~/.argos/health/ (fora do git).
 // VAULT_URL e VAULT_TOKEN vêm do ambiente (ou de ~/.argos-vault.env carregado dentro do comando); o token nunca é escrito nem exibido.
 import { readFileSync } from 'node:fs';
 import { examRecord, resultRecord, overview, shown } from '../lib/health-exams.js';
