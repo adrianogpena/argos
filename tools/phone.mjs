@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Abre o Argos numa janela sem borda (modo app do Chrome/Edge) com o tamanho do Samsung Galaxy M55 (412x915 px CSS).
 // Uso: node tools/phone.mjs [pagina] [--landscape] [--port 8123]
-//   ex.: npm run phone:gastos
+//   ex.: npm run phone -- gastos.html
+// Hot swap: ao salvar um arquivo, o CSS é trocado sem recarregar; o resto recarrega a página.
 // Fechar a janela encerra o servidor. O perfil do navegador é fixo, então o token do cofre
 // digitado uma vez continua salvo nas próximas execuções.
 import http from 'node:http';
@@ -10,7 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, watch } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,6 +67,26 @@ async function proxy(req, res, path) {
   }
 }
 
+// Hot swap: a página escuta /__reload (SSE) e o servidor avisa a cada arquivo salvo.
+const clients = new Set();
+const hot = `<script>new EventSource('/__reload').onmessage=function(e){
+if(e.data!=='css')return location.reload();
+document.querySelectorAll('link[rel=stylesheet]').forEach(function(l){var u=new URL(l.href);if(u.origin!==location.origin)return;u.searchParams.set('hot',Date.now());l.href=u.href})}</script>`;
+
+function startWatch() {
+  let timer, kinds = new Set();
+  watch(ROOT, { recursive: true }, (_, name) => {
+    if (!name || /(^|[\\/])(\.|node_modules)/.test(name) || !/\.(html|css|js|json|svg|png|webmanifest)$/.test(name)) return;
+    kinds.add(name.endsWith('.css') ? 'css' : 'page');
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const msg = kinds.has('page') ? 'page' : 'css';
+      kinds = new Set();
+      for (const c of clients) c.write(`data: ${msg}\n\n`);
+    }, 100);
+  });
+}
+
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml',
@@ -75,6 +96,12 @@ const TYPES = {
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname.startsWith('/v1/')) return proxy(req, res, u.pathname + u.search);
+  if (u.pathname === '/__reload') {
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+    res.write(':\n\n');
+    clients.add(res);
+    return req.on('close', () => clients.delete(res));
+  }
   let rel = decodeURIComponent(u.pathname);
   if (rel === '/') rel = '/index.html';
   const file = normalize(join(ROOT, rel));
@@ -83,7 +110,10 @@ const server = http.createServer(async (req, res) => {
   }
   try {
     let body = await readFile(file);
-    if (seed && extname(file) === '.html') body = Buffer.from(seed + body.toString('utf8'));
+    if (extname(file) === '.html') {
+      // o <!doctype> continua em primeiro, senão a página cai em quirks mode
+      body = Buffer.from(body.toString('utf8').replace(/^(\s*<!doctype[^>]*>)?/i, (doctype) => doctype + seed + hot));
+    }
     res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
     res.end(body);
   } catch {
@@ -102,6 +132,7 @@ let listening = false;
 if (!(await portOpen())) {
   await new Promise((ok) => server.listen(port, '127.0.0.1', ok));
   listening = true;
+  startWatch();
   console.log(`Servindo ${ROOT} em http://localhost:${port}`);
 }
 
