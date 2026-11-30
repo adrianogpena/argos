@@ -39,6 +39,12 @@
 .chart .cbar:hover, .chart .cbar:focus-visible { opacity: .75; }
 .chart .cbar:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .priv { margin: 16px 0 0; }
+#diesel h2, #diesel p { margin: 0 0 8px; }
+.dprice { font-size: 32px; font-weight: 600; }
+.dhist { list-style: none; margin: 0 0 12px; padding: 8px 0 0; border-top: 1px solid var(--track); font-size: 14px; color: var(--ink-2); }
+.dhist li { display: flex; gap: 12px; padding: 2px 0; }
+#diesel .up { color: var(--danger); }
+#diesel .down { color: var(--cyan-fill); }
 @media (max-width: 700px) {
   .hero[data-tank="1"], .charts { grid-template-columns: minmax(0, 1fr); }
   .stack, .hero, .charts { gap: 12px; }
@@ -65,6 +71,9 @@
     <div data-v="resumo" class="stack">
       <div id="remind"></div>
       <div class="hero" id="hero"><div class="panel tank" id="tank" hidden></div><div class="tiles" id="tiles"></div></div>
+      <div class="panel" id="diesel"><h2 class="lab">Gasóleo simples</h2><div id="dslFav"></div><ul class="dhist" id="dslHist" aria-label="Preços anteriores do posto" hidden></ul>
+        <div class="acts"><button class="btn ghost" id="btnDslSetup" type="button">Trocar posto</button></div>
+      </div>
       <div class="charts">
         <div class="panel"><h2 class="lab">Consumo por abastecimento (km/l)</h2><div id="chCons"></div></div>
         <div class="panel"><h2 class="lab">Gasto por mês (€)</h2><div id="chSpend"></div></div>
@@ -145,12 +154,20 @@
   <div class="actions"><button class="btn ghost" value="cancel" formnovalidate>Cancelar</button><button class="btn" type="button" id="btnSvcSave">Salvar</button></div>
 </form></dialog>
 
+<dialog id="dlgDiesel"><form method="dialog" class="sheet" id="formDiesel">
+  <h3>Posto favorito</h3>
+  <label class="field"><span class="lab">Procurar posto (nome, marca ou município)</span><input id="dslSearch" autocomplete="off"></label>
+  <label class="field"><span class="lab">Posto</span><select id="dslStation"></select></label>
+  <div class="msg" id="dslMsg" role="status"></div>
+  <div class="actions"><button class="btn ghost" value="cancel" formnovalidate>Cancelar</button><button class="btn" type="button" id="btnDslSave">Salvar</button></div>
+</form></dialog>
 
 <script type="module">
 import { initTheme } from "./lib/theme.js"; initTheme();
 import { initNav } from "./lib/nav.js"; initNav();
 import { createVault, newId } from './lib/vault.js';
 import { fuelRecord, serviceRecord, statusRecord, litersFromLevel, odoPoints, monthlyKm, kmPerDay, summary, consumption, monthlySpend, reminders, parseNum, byOdometer } from './lib/car-core.js';
+import { stationUrl, LIST_URL, parseStationPrice, parseStations, searchStations, priceRecord, previousPrices } from './lib/fuel-price.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -169,7 +186,7 @@ function showView() {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) { view = b.dataset.view; try { localStorage.setItem('carro.view', view); } catch (x) {} showView(); scrollTo(0, 0); } });
 showView();
-let fuels = [], services = [], statuses = [];
+let fuels = [], services = [], statuses = [], prefs = [], priceLog = [];
 
 // ---------- vault connection ----------
 function showSetup(msg, cls = '') {
@@ -186,11 +203,11 @@ $('#btnConnect').onclick = async () => {
 };
 
 async function load() {
-  const [f, s, st] = await Promise.all([vault.list('car-fuel'), vault.list('car-service'), vault.list('car-status')]);
-  fuels = f.items; services = s.items; statuses = st.items;
+  const [f, s, st, p, log] = await Promise.all([vault.list('car-fuel'), vault.list('car-service'), vault.list('car-status'), vault.list('car-prefs'), vault.list('car-prices')]);
+  fuels = f.items; services = s.items; statuses = st.items; prefs = p.items; priceLog = log.items;
   $('#setup').hidden = true; $('#app').hidden = false;
   $('#sync').textContent = f.stale || s.stale || st.stale ? 'Offline: salvo neste aparelho, será enviado depois.' : '';
-  render();
+  render(); renderDiesel(); loadPrice();
 }
 
 // ---------- render ----------
@@ -368,6 +385,72 @@ $('#btnExport').onclick = async () => {
     const blob = new Blob([JSON.stringify(await res.json(), null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `backup-${today()}.json`; a.click(); URL.revokeObjectURL(a.href);
   } catch (e) { alert('Não foi possível baixar o backup: ' + e.message); }
+};
+
+// ---------- preço do gasóleo ----------
+const PRICE_KEY = 'carro.diesel', PRICE_TTL = 3 * 36e5;
+let price = null, priceError = '', priceBusy = false, stations = null; // price = {id, at, name, price, updated}
+try { price = JSON.parse(localStorage.getItem(PRICE_KEY)); } catch (e) {}
+const favorite = () => prefs.find(p => p.id === 'favorite');
+async function getJson(url) { const res = await fetch(url); if (!res.ok) throw new Error(res.status); return res.json(); }
+async function loadPrice() {
+  const id = favorite()?.stationId;
+  if (!id || priceBusy) return;
+  if (price?.id === id && Date.now() - price.at < PRICE_TTL) return recordPrice();
+  priceBusy = true;
+  try {
+    const p = parseStationPrice(await getJson(stationUrl(id)));
+    if (!p) throw new Error('sem preço');
+    price = { id, at: Date.now(), ...p }; priceError = '';
+    try { localStorage.setItem(PRICE_KEY, JSON.stringify(price)); } catch (e) {}
+  } catch (e) { priceError = 'Não consegui consultar o preço agora.'; }
+  priceBusy = false; renderDiesel(); await recordPrice();
+}
+// guarda no cofre cada preço novo visto: é o único histórico por posto que temos
+async function recordPrice() {
+  if (!price || price.id !== favorite()?.stationId) return;
+  const rec = priceRecord(price.id, price);
+  if (priceLog.some(r => r.id === rec.id && r.price === rec.price)) return;
+  priceLog = [...priceLog.filter(r => r.id !== rec.id), rec];
+  renderDiesel();
+  try { await vault.put('car-prices', rec); } catch (e) { priceLog = priceLog.filter(r => r !== rec); renderDiesel(); }
+}
+const trend = c => c == null ? '' : c === 0 ? '<span>= igual</span>' : `<span class="${c > 0 ? 'up' : 'down'}">${c > 0 ? '▲ subiu' : '▼ desceu'} ${esc(dec(Math.abs(c), 3))}</span>`;
+function renderHistory() {
+  const id = favorite()?.stationId, rows = price?.id === id ? previousPrices(priceLog, id, price.updated) : [], el = $('#dslHist');
+  el.hidden = !rows.length;
+  el.innerHTML = rows.map(r => `<li><span class="num">${esc(dateBR(r.date))}</span><span class="num">${esc(dec(r.price, 3))} €/l</span>${trend(r.change)}</li>`).join('');
+}
+// diferença do preço atual para o registro anterior
+function currentChange() {
+  const prev = previousPrices(priceLog, price.id, price.updated, 1)[0];
+  return prev ? Math.round((price.price - prev.price) * 1000) / 1000 : null;
+}
+function renderDiesel() {
+  renderHistory();
+  const fav = favorite(), box = $('#dslFav');
+  if (!fav || price?.id !== fav.stationId) { box.innerHTML = `<p class="mu">${esc(fav ? priceError || 'Consultando o preço…' : 'Escolha o seu posto favorito.')}</p>`; return; }
+  box.innerHTML = `<div>${esc(price.name)}</div><div class="dprice num">${esc(dec(price.price, 3))} €/l</div><p class="mu">${esc(dateBR(price.updated))} ${trend(currentChange())}</p>`;
+}
+function fillDieselStations() {
+  const found = searchStations(stations || [], $('#dslSearch').value);
+  $('#dslStation').innerHTML = found.map(s => `<option value="${Number(s.id)}">${esc(s.name)} (${esc(s.town)})</option>`).join('') || '<option value="">Digite para procurar</option>';
+}
+$('#dslSearch').oninput = fillDieselStations;
+$('#btnDslSetup').onclick = async () => {
+  const m = $('#dslMsg'); $('#dslSearch').value = ''; m.textContent = ''; m.className = 'msg'; fillDieselStations();
+  $('#dlgDiesel').showModal();
+  if (stations) return;
+  m.textContent = 'Carregando a lista de postos…';
+  try { stations = parseStations(await getJson(LIST_URL)); m.textContent = ''; fillDieselStations(); }
+  catch (e) { m.className = 'msg bad'; m.textContent = 'Não consegui consultar o preço agora.'; }
+};
+$('#btnDslSave').onclick = async () => {
+  const m = $('#dslMsg'), bad = t => { m.className = 'msg bad'; m.textContent = t; };
+  const station = stations?.find(s => s.id === Number($('#dslStation').value));
+  if (!station) return bad('Procure e escolha um posto.');
+  try { await vault.put('car-prefs', { id: 'favorite', stationId: station.id, name: station.name }); $('#dlgDiesel').close(); priceError = ''; await load(); }
+  catch (e) { bad(e.kind === 'auth' ? 'Token recusado. Reconecte o cofre.' : e.message); }
 };
 
 // ---------- start ----------
