@@ -27,6 +27,14 @@
 .hud.bad { color: #FF7A70; box-shadow: inset 0 0 0 1.5px #FF7A70; }
 .pill.rev { background: transparent; color: var(--amber); box-shadow: inset 0 0 0 1.5px var(--amber); }
 .list button.del { color: var(--danger); }
+.it { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 44px; gap: 6px; align-items: center; padding: 8px 0; border-top: 1px solid var(--track); list-style: none; }
+.it:first-child { border-top: 0; }
+.it input { min-width: 0; width: 100%; padding: 9px 8px; border-radius: 8px; border: 1px solid var(--track); background: var(--surface); color: var(--ink); font: inherit; }
+.it .n { grid-column: 1 / -1; }
+.it.sus input { border-color: var(--danger); }
+.it .sub { grid-column: 1 / -1; margin: 0; }
+.it button { padding: 6px; }
+#iList { margin: 0; padding: 0; max-height: 42vh; overflow: auto; }
 #found { box-shadow: inset 0 3px 0 var(--amber-fill), var(--panel-shadow); }
 </style>
 </head>
@@ -54,11 +62,11 @@
     <div class="panel stack" id="found" hidden>
       <h2>Última lida</h2>
       <div id="foundBody"></div>
-      <div class="actions"><button class="btn ghost" id="btnUndo" type="button">Desfazer</button></div>
+      <div class="actions"><button class="btn ghost" id="btnUndo" type="button">Desfazer</button><button class="btn" id="btnItems" type="button">Ler itens</button></div>
     </div>
     <div class="panel stack"><h2>Salvas</h2><div class="tiles" id="tiles"></div><ul class="list" id="list"></ul></div>
   </div>
-  <p class="priv">Só os campos do QR são guardados (sem imagem), no seu cofre. O QR não traz os itens da compra.</p>
+  <p class="priv">O QR não traz os itens da compra. Para ler os itens, fotografe o talão: o texto é lido neste aparelho, a foto não é enviada nem guardada e os itens só são salvos se a soma fechar com o total do QR.</p>
   </div>
 </main>
 
@@ -79,6 +87,17 @@
   <div class="actions"><button class="btn ghost" value="cancel" formnovalidate>Agora não</button><button class="btn" type="button" id="btnSavePerson">Salvar</button></div>
 </form></dialog>
 
+<dialog id="dlgItems"><div class="sheet">
+  <h3>Itens da fatura</h3>
+  <p class="tag" id="iHead"></p>
+  <div class="row"><label class="btn" for="photo" id="iPhotoBtn">Fotografar o talão</label><input id="photo" type="file" accept="image/*" capture="environment" hidden></div>
+  <div class="msg" id="iMsg" role="status"></div>
+  <ul id="iList"></ul>
+  <div class="row"><button class="btn ghost" id="iAdd" type="button" hidden>+ Linha</button></div>
+  <div class="msg" id="iSum" role="status"></div>
+  <div class="actions"><button class="btn ghost" id="iClose" type="button">Fechar</button><button class="btn" id="iSave" type="button" disabled>Salvar itens</button></div>
+</div></dialog>
+
 <script type="module">
 import { initTheme } from "./lib/theme.js"; initTheme();
 import { initNav } from "./lib/nav.js"; initNav();
@@ -86,6 +105,7 @@ import { createVault } from './lib/vault.js';
 import { parseQr, linkQr, findReceipt, merchantOf, merchantRecord, personOf } from './lib/qr-invoice.js';
 import { displayName } from './lib/classify.js';
 import { categoryOptions } from './lib/expenses-core.js';
+import { parseOcrItems, checkItems, editItem, ocrRecords } from './lib/qr-ocr.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -118,13 +138,13 @@ function line(x) {
     `<div class="sub">${dateBR(x.date)}${who ? ' · NIF ' + esc(x.nif) : ''} · ${esc(x.type || '')} ${esc(x.number)}</div>` +
     `<div class="sub">Comprador: ${esc(buyerText(x))}</div>` +
     `<div class="sub fl">${gasto(links.get(x.id))}${mer?.category && !links.get(x.id) ? ` <span class="pill rev">palpite: ${esc(mer.category)}</span>` : ''}` +
-    (x.check === 'diff' ? ' <span class="pill overdue">valores do QR não fecham</span>' : '') + '</div>';
+    (x.check === 'diff' ? ' <span class="pill overdue">valores do QR não fecham</span>' : '') + (x.rid ? ` <span class="pill">${x.nItems} itens</span>` : '') + '</div>';
 }
 
 function render() {
   const mon = new Date().toISOString().slice(0, 7), m = saved.filter(x => x.date.startsWith(mon));
   $('#tiles').innerHTML = `<div class="tile"><div class="k">Faturas</div><div class="v">${saved.length}</div></div><div class="tile"><div class="k">Neste mês</div><div class="v">${eur(m.reduce((s, x) => s + x.total, 0))}</div></div>`;
-  $('#list').innerHTML = saved.length ? saved.map(x => `<li><div class="main">${line(x)}</div><button data-mer="${esc(x.nif)}">Comerciante</button>${x.buyer ? `<button data-per="${esc(x.buyer)}">Comprador</button>` : ''}<button class="del" data-del="${esc(x.id)}">Apagar</button></li>`).join('') : '<li class="empty">Nenhuma fatura salva.</li>';
+  $('#list').innerHTML = saved.length ? saved.map(x => `<li><div class="main">${line(x)}</div><button data-itens="${esc(x.id)}">${x.rid ? 'Refazer itens' : 'Ler itens'}</button><button data-mer="${esc(x.nif)}">Comerciante</button>${x.buyer ? `<button data-per="${esc(x.buyer)}">Comprador</button>` : ''}<button class="del" data-del="${esc(x.id)}">Apagar</button></li>`).join('') : '<li class="empty">Nenhuma fatura salva.</li>';
   $('#found').hidden = !last;
   if (last) $('#foundBody').innerHTML = line(last);
 }
@@ -239,16 +259,94 @@ $('#file').onchange = async e => {
 };
 
 async function removeQr(id) {
-  try { await vault.del('receipt-qr', id); saved = saved.filter(x => x.id !== id); links.delete(id); if (last?.id === id) last = null; for (const [k, t] of recent) recent.delete(k); render(); }
+  try {
+    const q = saved.find(x => x.id === id);
+    if (q?.rid) { for (let k = 1; k <= q.nItems; k++) await vault.del('receipt-lines', `${q.rid}-${String(k).padStart(2, '0')}`); await vault.del('receipts', q.rid); receipts = receipts.filter(r => r.id !== q.rid); }
+    await vault.del('receipt-qr', id); saved = saved.filter(x => x.id !== id); links.delete(id); if (last?.id === id) last = null; for (const [k, t] of recent) recent.delete(k); render(); }
   catch (err) { say(err.message, 'bad'); }
 }
 $('#btnUndo').onclick = () => { if (last) removeQr(last.id); };
+$('#btnItems').onclick = () => { if (last) openItems(last.id); };
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.del && confirm('Apagar esta fatura?')) await removeQr(b.dataset.del);
+  if (b.dataset.del && confirm('Apagar esta fatura' + (saved.find(x => x.id === b.dataset.del)?.rid ? ' e os itens lidos?' : '?'))) await removeQr(b.dataset.del);
+  else if (b.dataset.itens) openItems(b.dataset.itens);
   else if (b.dataset.per) askPerson(b.dataset.per);
   else if (b.dataset.mer) askMerchant(b.dataset.mer, links.get(saved.find(x => x.nif === b.dataset.mer && links.get(x.id))?.id)?.category);
 });
+
+/* ---------- itens por foto do talão (OCR local; a foto nunca é guardada) ---------- */
+let itemsFor = null, items = [];
+const numIn = t => Number(String(t).replace(/\s/g, '').replace(',', '.'));
+const fmtN = v => String(v).replace('.', ',');
+function openItems(id) {
+  itemsFor = saved.find(x => x.id === id); if (!itemsFor) return;
+  if (stream) stopCam(true);
+  items = []; $('#iHead').textContent = `${nameOf(itemsFor.nif) || 'NIF ' + itemsFor.nif} · ${dateBR(itemsFor.date)} · total ${eur(itemsFor.total)}`;
+  $('#iMsg').className = 'msg'; $('#iMsg').textContent = 'Tire a foto do talão inteiro, de frente e com boa luz, sem dobras.';
+  renderItems(); $('#dlgItems').showModal();
+}
+$('#dlgItems').addEventListener('close', () => { itemsFor = null; items = []; if (wantCam && !stream && !$('#dlgMerchant').open && !$('#dlgPerson').open) startCam(); });
+$('#iClose').onclick = () => $('#dlgItems').close();
+function renderItems() {
+  const q = itemsFor, c = q ? checkItems(items, q.total) : { ok: false, diff: 0, sum: 0, bad: [], hint: [] };
+  $('#iList').innerHTML = items.map((it, k) => {
+    const sus = c.bad.includes(k) || (!c.ok && c.hint.includes(k));
+    if (it.kind === 'discount') return `<li class="it${sus ? ' sus' : ''}" data-k="${k}"><input class="n" data-f="name" value="${esc(it.name)}" aria-label="Descrição"><input data-f="disc" value="${fmtN(it.discount)}" inputmode="decimal" aria-label="Desconto" style="grid-column:1/3"><span class="sub" style="grid-column:3">desconto</span><button class="del" data-rm="${k}" aria-label="Remover linha" type="button">×</button></li>`;
+    const w = it.weightKg != null;
+    return `<li class="it${sus ? ' sus' : ''}" data-k="${k}"><input class="n" data-f="name" value="${esc(it.name)}" aria-label="Produto">` +
+      `<input data-f="qty" value="${fmtN(w ? it.weightKg : it.qty)}" inputmode="decimal" aria-label="${w ? 'Peso em kg' : 'Quantidade'}"><input data-f="unit" value="${fmtN(it.unit)}" inputmode="decimal" aria-label="Preço unitário"><input data-f="net" value="${fmtN(it.net)}" inputmode="decimal" aria-label="Valor"><button class="del" data-rm="${k}" aria-label="Remover linha" type="button">×</button>` +
+      `${it.discount ? `<span class="sub">com desconto de ${eur(it.discount)}</span>` : ''}${w ? '<span class="sub">peso em kg × preço por kg</span>' : ''}</li>`;
+  }).join('');
+  $('#iAdd').hidden = !items.length && !q;
+  const s = $('#iSum');
+  if (!items.length) { s.className = 'msg'; s.textContent = ''; $('#iSave').disabled = true; return; }
+  s.className = 'msg ' + (c.ok ? 'good' : 'bad');
+  s.textContent = c.ok ? `Soma ${eur(c.sum)} = total da fatura ${eur(q.total)} ✓` : c.bad.length && Math.abs(c.diff) < 0.015 ? 'A soma fecha, mas há linha com quantidade × preço errado (em vermelho).' : `Soma ${eur(c.sum)} ≠ total ${eur(q.total)}: ${c.diff > 0 ? 'sobram' : 'faltam'} ${eur(Math.abs(c.diff))}.` + (c.hint.length ? ' A(s) linha(s) em vermelho valem exatamente isso.' : ' Corrija os valores, adicione a linha que faltou ou fotografe de novo.');
+  $('#iSave').disabled = !c.ok;
+}
+$('#photo').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || !itemsFor) return;
+  const m = $('#iMsg'); m.className = 'msg'; $('#iPhotoBtn').setAttribute('aria-disabled', 'true');
+  try {
+    const { readReceiptText } = await import('./lib/ocr-run.js');
+    const text = await readReceiptText(f, (t, p) => { m.textContent = t + (p ? ` ${Math.round(p * 100)}%` : ''); });
+    const r = parseOcrItems(text);
+    items = r.items;
+    m.className = 'msg ' + (items.length ? '' : 'bad');
+    m.textContent = items.length ? `${items.length} linhas lidas. Confira com o talão` + (r.warnings.length ? `; ${r.warnings.length} linha(s) não deu para ler (${r.warnings.slice(0, 2).join('; ')}${r.warnings.length > 2 ? '…' : ''}).` : '.') : 'Não achei itens na foto. Tente de novo, com o talão reto, perto e bem iluminado.';
+  } catch (err) { m.className = 'msg bad'; m.textContent = err.message || 'Não consegui ler a foto.'; }
+  $('#iPhotoBtn').removeAttribute('aria-disabled'); renderItems();
+};
+$('#iList').addEventListener('change', e => {
+  const li = e.target.closest('li.it'), f = e.target.dataset.f; if (!li || !f) return;
+  const k = +li.dataset.k, it = items[k], v = e.target.value;
+  if (f === 'name') items[k] = { ...it, name: v.replace(/\s+/g, ' ').trim().slice(0, 80) };
+  else {
+    const n = numIn(v); if (!Number.isFinite(n) || n < 0) { renderItems(); return; }
+    if (f === 'disc') items[k] = editItem(it, { discount: n });
+    else if (f === 'qty') items[k] = editItem(it, it.weightKg != null ? { weightKg: n, unit: it.unit } : { qty: n });
+    else if (f === 'unit') items[k] = editItem(it, { unit: n });
+    else items[k] = editItem(it, { gross: Math.round((n + (it.discount || 0)) * 100) / 100 });
+  }
+  renderItems();
+});
+$('#iList').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { items.splice(+b.dataset.rm, 1); renderItems(); } });
+$('#iAdd').onclick = () => { items.push({ kind: 'item', name: 'Item', section: '', flag: '', qty: 1, unit: 0, gross: 0, discount: 0, net: 0 }); renderItems(); $('#iList').lastElementChild?.querySelector('input')?.focus(); };
+$('#iSave').onclick = async () => {
+  const q = itemsFor; if (!q || !checkItems(items, q.total).ok) return;
+  const btn = $('#iSave'), m = $('#iMsg'); btn.disabled = true;
+  try {
+    const store = nameOf(q.nif) || 'NIF ' + q.nif, ex = q.expenseId || links.get(q.id)?.id || null;
+    const { receipt, lines } = ocrRecords(q, store, items, ex);
+    if (q.rid && q.rid !== receipt.id) { for (let k = 1; k <= q.nItems; k++) await vault.del('receipt-lines', `${q.rid}-${String(k).padStart(2, '0')}`); await vault.del('receipts', q.rid); }
+    else for (let k = lines.length + 1; k <= (q.nItems || 0); k++) await vault.del('receipt-lines', `${receipt.id}-${String(k).padStart(2, '0')}`);   // refazer com menos linhas
+    await vault.put('receipts', receipt); await vault.putMany('receipt-lines', lines);
+    q.rid = receipt.id; q.nItems = lines.length; await vault.put('receipt-qr', q);
+    receipts = [...receipts.filter(r => r.id !== receipt.id), receipt];
+    say(`Itens salvos ✓ ${lines.length} linhas · ${nameOf(q.nif) || 'NIF ' + q.nif}`, 'good'); $('#dlgItems').close(); render();
+  } catch (err) { m.className = 'msg bad'; m.textContent = err.message || 'Não consegui salvar.'; btn.disabled = false; }
+};
 
 (async () => {
   if (!vault.configured()) { $('#setup').hidden = false; return; }
