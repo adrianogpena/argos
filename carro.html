@@ -173,6 +173,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const vault = createVault();
 const eur = n => (n ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'EUR' });
+const eur3 = n => (n ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'EUR', minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const dec = (n, d = 1) => n == null ? '–' : n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const kmFmt = n => Math.round(n).toLocaleString('pt-BR');
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
@@ -226,7 +227,7 @@ function render() {
   $('#tiles').innerHTML = fuels.length ? [
     tile('Odômetro', kmFmt(s.lastOdo), 'km'), tile('Último consumo', dec(s.lastKmPerL), 'km/l'),
     tile('Média', dec(s.avgKmPerL), 'km/l'), tile('Custo por km', s.avgCostPerKm == null ? '–' : eur(s.avgCostPerKm).replace(/\s/g, ' '), ''),
-    tile('Preço médio/l', s.avgPricePerL == null ? '–' : eur(s.avgPricePerL), ''), tile('Km por dia', perDay == null ? '–' : dec(perDay, 0), 'km'),
+    tile('Preço médio/l', s.avgPricePerL == null ? '–' : eur3(s.avgPricePerL), ''), tile('Km por dia', perDay == null ? '–' : dec(perDay, 0), 'km'),
     tile('Total gasto', eur(s.spent + services.reduce((a, x) => a + (x.cost || 0), 0)), ''),
   ].join('') : '<div class="panel mu" style="grid-column:1/-1">Registre o primeiro abastecimento para ver as estatísticas.</div>';
 
@@ -245,7 +246,7 @@ function render() {
   $('#chSpend').innerHTML = ms.length ? bars(ms.map(m => ({ label: m.month.slice(5) + '/' + m.month.slice(2, 4), v: m.total, tip: `${m.month.split('-').reverse().join('/')}: ${eur(m.total)}` })).slice(-24), n => kmFmt(n)) : '<div class="mu">Sem gastos ainda.</div>';
 
   const fl = [...fuels].sort(byOdometer).reverse();
-  $('#fuelList').innerHTML = fl.length ? fl.map(f => `<li><div class="main"><span class="num">${kmFmt(f.odometer)} km</span> · ${dateBR(f.date)}<div class="sub">${dec(f.liters, 2)} l · ${eur(f.total)} · ${eur(f.liters ? f.total / f.liters : 0)}/l${f.full ? '' : ' · parcial'}${f.station ? ' · ' + esc(f.station) : ''}${f.note ? ' · ' + esc(f.note) : ''}</div></div><button type="button" data-edit-fuel="${esc(f.id)}">Editar</button><button type="button" class="del" data-del-fuel="${esc(f.id)}">Apagar</button></li>`).join('') : '<li class="mu">Nenhum abastecimento.</li>';
+  $('#fuelList').innerHTML = fl.length ? fl.map(f => `<li><div class="main"><span class="num">${kmFmt(f.odometer)} km</span> · ${dateBR(f.date)}<div class="sub">${dec(f.liters, 2)} l · ${eur(f.total)} · ${eur3(f.liters ? f.total / f.liters : 0)}/l${f.full ? '' : ' · parcial'}${f.station ? ' · ' + esc(f.station) : ''}${f.note ? ' · ' + esc(f.note) : ''}</div></div><button type="button" data-edit-fuel="${esc(f.id)}">Editar</button><button type="button" class="del" data-del-fuel="${esc(f.id)}">Apagar</button></li>`).join('') : '<li class="mu">Nenhum abastecimento.</li>';
     const stl = [...statuses].sort((a, b) => b.date.localeCompare(a.date) || b.odometer - a.odometer);
   $('#stList').innerHTML = stl.length ? stl.map(x => `<li><div class="main"><span class="num">${kmFmt(x.odometer)} km</span> · ${dateBR(x.date)}<div class="sub">${[x.fuelLevel != null ? 'tanque ≈ ' + litersFromLevel(x.fuelLevel) + ' l (' + Math.round(x.fuelLevel) + '%)' : '', x.dashRange != null ? 'autonomia ' + kmFmt(x.dashRange) + ' km' : '', x.dashAvg != null ? 'painel ' + dec(x.dashAvg, 1) + ' l/100 km' : '', x.note ? esc(x.note) : ''].filter(Boolean).join(' · ')}</div></div><button type="button" data-edit-st="${esc(x.id)}">Editar</button><button type="button" class="del" data-del-st="${esc(x.id)}">Apagar</button></li>`).join('') : '<li class="mu">Nenhuma leitura. Use “+ Odômetro” para atualizar o km sem abastecer.</li>';
   const sl = [...services].sort((a, b) => b.date.localeCompare(a.date));
