@@ -249,6 +249,7 @@ import Core from './lib/bus-core.js';
 import { initTheme, setTheme, getTheme, applyTheme } from './lib/theme.js';
 import { initNav } from './lib/nav.js'; initNav();
 import { UNIR, PAGES_PROXY, ymd, createUnir } from './lib/bus-net.js';
+import { setupShrink } from './lib/setup-guard.js';
 import { savedStops, stopLabel, originStops, destStops, percursoRows } from './lib/unir-stops.js';
 import { netFromRecords, multiDepartures } from './lib/unir-net.js';
 import { stationList, destinationsFrom, departures as metroDepartures } from './lib/metro-net.js';
@@ -1005,6 +1006,9 @@ async function vaultSetup(save) {
     if (!v.configured()) throw new Error('Conecte o cofre primeiro: abra Início → Cofre.');
     if (save) {
       const copy = JSON.parse(JSON.stringify(state)); copy.settings.proxy = '';
+      const { items: cur } = await v.list('bus-setup'), prev = cur.find(x => x.id === 'setup')?.state;
+      const less = setupShrink(prev, copy);
+      if (less.length && !confirm('O cofre tem mais do que este aparelho: ' + less.join('; ') + '.\nSalvar mesmo assim vai apagar a diferença do cofre.')) { msg.textContent = 'Cancelado.'; return; }
       const r = await v.put('bus-setup', { id: 'setup', state: copy });
       msg.className = 'msg good'; msg.textContent = r.sent ? 'Salvo no cofre.' : 'Sem internet: será enviado depois.';
     } else {
