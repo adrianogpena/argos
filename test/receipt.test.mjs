@@ -262,4 +262,36 @@ t('Continente: itens, peso, quantidade, desconto do cartão, vale e conferência
   assert.equal(parseReceipt(CONTINENTE.replace('1,19', '1,29')).check.ok, false);
 });
 
+const CONTINENTE_ONLINE = `CNT Online Exemplo
+Modelo Continente Hipermercados SA
+Fatura Recibo Original
+Nro:FR AAA897/000001 29/10/2026 08:24
+IVA DESCRICAO VALOR
+Soft Drinks:
+(C) REF C/GAS EXEMPLO 2X1,75LT
+2 X 4,49 8,98
+Desconto/Poupanca 0,58
+Taras e Valor de Deposito:
+NS VALOR DE DEPOSITO 2UN
+4 X 0,20 0,80
+NS VALOR DE DEPOSITO UN 0,10
+IVA Nao sujeito - Decreto-Lei n.o 152-D/2017, de 11/12
+Entregas Domicilio:
+(C) SERVICO DE ENTREGA 5,99
+TOTAL A PAGAR 15,87
+Cartao Debito e credito 15,87
+%IVA Total Liq. IVA Total
+(C) 23,00% 12,00 2,77 14,97`;
+t('Continente online e depósito NS: fatura recibo, desconto só informativo, depósito, entrega', () => {
+  const r = parseReceipt(CONTINENTE_ONLINE);
+  assert.equal(r.date, '2026-10-29'); assert.equal(r.check.ok, true); assert.equal(r.items.length, 4);
+  assert.equal(r.items.filter(i => i.kind === 'deposit').length, 2); assert.equal(r.items[1].qty, 4);
+  assert.equal(r.savings, 0); assert.equal(categorize('SERVICO DE ENTREGA', 'Entregas Domicilio').category, 'Entregas e taxas');
+});
+t('Intermarché: quantidade em linha própria mantém o nome', () => {
+  const txt = `ARTIGO(S)\n*PAO DE QUEIJO 300G\n5 X Eur2,69 Eur13,45 B\nCOM TOTAL DE Eur13,45\nINTERMARCHE EXEMPLO`;
+  const r = parseReceipt(txt.replace('ARTIGO(S)', 'ARTIGO(S)\nINTERMARCHE'));
+  assert.equal(r.items[0].name, 'PAO DE QUEIJO 300G'); assert.equal(r.items[0].qty, 5);
+});
+
 console.log(`\n${n} grupos ok`);
