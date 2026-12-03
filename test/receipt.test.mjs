@@ -229,4 +229,37 @@ t('categorize: produtos do Lidl (bazar com código, animais, higiene)', () => {
   assert.equal(categorize('ENTRECOSTO ASSADO').need, 'essential');
   for (const [n, k] of [['KINDER BUENO WHITE 2UN', 'Doces e snacks'], ['COLGATE TRIPLE ACTION', 'Higiene e limpeza'], ['MOZZARELLA MINI', 'Lácteos e ovos'], ['PAIO YORK FATIADO', 'Carnes e charcutaria'], ['ESPECIARIAS CEBOLINHO', 'Mercearia'], ['CEBOLINHO', 'Frutas e vegetais'], ['TAGLIATELLE', 'Mercearia'], ['SALADA CESAR', 'Frutas e vegetais'], ['BIMBO FAMILIAR', 'Pão'], ['ISQUEIRO ELECTRONICO', 'Casa e bazar'], ['CARIL EM PO', 'Mercearia'], ['CREME DE LEGUMES', 'Mercearia'], ['ARGOLAS COM COBERTURA', 'Doces e snacks']]) assert.equal(categorize(n).category, k, n);
 });
+const CONTINENTE = `CBD EXEMPLO
+Modelo Continente Hipermercados SA
+Fatura Simplificada Original
+Nro:FS AAA001/123456 11/09/2024 08:52 | NIF:PT999999990
+IVA DESCRICAO VALOR
+Soft Drinks:
+(A) SUMO EXEMPLO 250ML 1,79
+(C) CERV.C/ALC.EXEMPLO TP PR.20
+2 X 0,55 1,10
+POUPANCA 0,30
+Frutas e Legumes:
+(A) BANANA EXEMPLO KG
+0,350 X 1,28 0,45
+Padaria:
+(C) CROISSANT EXEMPLO 1,19
+SUBTOTAL 4,53
+Desconto Cartao Utilizado 0,50
+TOTAL A PAGAR 4,03
+V. Fornecedor 0,30
+Cartao Credito 3,73
+Total de descontos e poupancas 0,80
+%IVA Total Liq. IVA Total
+(A) 6,00% 2,10 0,13 2,23
+(C) 23,00% 1,40 0,32 1,72`;
+t('Continente: itens, peso, quantidade, desconto do cartão, vale e conferência', () => {
+  const r = parseReceipt(CONTINENTE);
+  assert.equal(r.store, 'Continente'); assert.equal(r.date, '2024-09-11'); assert.equal(r.time, '08:52'); assert.equal(r.doc, 'AAA001/123456');
+  assert.equal(r.items.length, 5); assert.equal(r.check.ok, true);
+  assert.equal(r.items[1].qty, 2); assert.equal(r.items[2].weightKg, 0.35); assert.equal(r.items[4].kind, 'discount');
+  assert.equal(r.paid, 3.73); assert.equal(r.savings, 0.8); assert.equal(r.vat.A, 6);
+  assert.equal(parseReceipt(CONTINENTE.replace('1,19', '1,29')).check.ok, false);
+});
+
 console.log(`\n${n} grupos ok`);

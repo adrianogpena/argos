@@ -74,6 +74,7 @@
       <div class="panel" id="diesel"><h2 class="lab">Gasóleo simples</h2><div id="dslFav"></div><ul class="dhist" id="dslHist" aria-label="Preços anteriores do posto" hidden></ul>
         <div class="acts"><button class="btn ghost" id="btnDslSetup" type="button">Trocar posto</button></div>
       </div>
+      <div class="panel" id="tolls" hidden><h2 class="lab">Portagens e estacionamento</h2><ul class="list" id="tollMonths"></ul><h2 class="lab" style="margin-top:12px">Onde mais gasta</h2><ul class="list" id="tollPlaces"></ul></div>
       <div class="charts">
         <div class="panel"><h2 class="lab">Consumo por abastecimento (km/l)</h2><div id="chCons"></div></div>
         <div class="panel"><h2 class="lab">Gasto por mês (€)</h2><div id="chSpend"></div></div>
@@ -167,6 +168,7 @@ import { initTheme } from "./lib/theme.js"; initTheme();
 import { initNav } from "./lib/nav.js"; initNav();
 import { createVault, newId } from './lib/vault.js';
 import { fuelRecord, serviceRecord, statusRecord, litersFromLevel, odoPoints, monthlyKm, kmPerDay, summary, consumption, monthlySpend, reminders, parseNum, byOdometer } from './lib/car-core.js';
+import { summarize as tollSummary, KIND_LABEL as TOLL_KIND } from './lib/via-verde.js';
 import { stationUrl, LIST_URL, parseStationPrice, parseStations, searchStations, priceRecord, previousPrices } from './lib/fuel-price.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -187,7 +189,7 @@ function showView() {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) { view = b.dataset.view; try { localStorage.setItem('carro.view', view); } catch (x) {} showView(); scrollTo(0, 0); } });
 showView();
-let fuels = [], services = [], statuses = [], prefs = [], priceLog = [];
+let fuels = [], services = [], statuses = [], prefs = [], priceLog = [], tolls = [];
 
 // ---------- vault connection ----------
 function showSetup(msg, cls = '') {
@@ -204,8 +206,8 @@ $('#btnConnect').onclick = async () => {
 };
 
 async function load() {
-  const [f, s, st, p, log] = await Promise.all([vault.list('car-fuel'), vault.list('car-service'), vault.list('car-status'), vault.list('car-prefs'), vault.list('car-prices')]);
-  fuels = f.items; services = s.items; statuses = st.items; prefs = p.items; priceLog = log.items;
+  const [f, s, st, p, log, tl] = await Promise.all([vault.list('car-fuel'), vault.list('car-service'), vault.list('car-status'), vault.list('car-prefs'), vault.list('car-prices'), vault.list('car-tolls')]);
+  fuels = f.items; services = s.items; statuses = st.items; prefs = p.items; priceLog = log.items; tolls = tl.items;
   $('#setup').hidden = true; $('#app').hidden = false;
   $('#sync').textContent = f.stale || s.stale || st.stale ? 'Offline: salvo neste aparelho, será enviado depois.' : '';
   render(); renderDiesel(); loadPrice();
@@ -221,7 +223,16 @@ function tankHtml(st) {
 }
 function tile(k, v, u = '') { return `<div class="tile"><div class="k">${esc(k)}</div><div><span class="v">${esc(v)}</span><span class="u">${esc(u)}</span></div></div>`; }
 
+// Portagens e estacionamento (coleção car-tolls, importada do extrato da Via Verde por tools/viaverde.mjs): últimos 6 meses e os 5 locais mais caros.
+function renderTolls() {
+  const box = $('#tolls'); box.hidden = !tolls.length; if (!tolls.length) return;
+  const s = tollSummary(tolls), mon = m => { const [y, mm] = m.split('-'); return ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+mm - 1] + '/' + y.slice(2); };
+  $('#tollMonths').innerHTML = s.months.slice(0, 6).map(m => `<li><div class="main"><span class="num">${mon(m.month)}</span><div class="sub">${[['toll', 'portagem'], ['parking', 'parque'], ['street', 'rua'], ['fee', 'anuidade']].filter(([k]) => m[k]).map(([k, l]) => `${l} ${eur(m[k])}`).join(' · ')}</div></div><span class="num">${eur(m.total)}</span></li>`).join('');
+  $('#tollPlaces').innerHTML = s.places.slice(0, 5).map(p => `<li><div class="main">${esc(p.place)}<div class="sub">${esc(TOLL_KIND[p.kind])} · ${p.n}x</div></div><span class="num">${eur(p.total)}</span></li>`).join('');
+}
+
 function render() {
+  renderTolls();
   const s = summary(fuels, services, statuses), pts = odoPoints(fuels, services, statuses), perDay = kmPerDay(pts);
   const lastSt = [...statuses].sort((a, b) => a.date.localeCompare(b.date) || a.odometer - b.odometer).pop();
   $('#tiles').innerHTML = fuels.length ? [
