@@ -99,6 +99,7 @@ describe('/mcp: protocolo e acesso', () => {
       'expenses_label',
       'expenses_review',
       'fuel_link',
+      'health_import_exam',
       'health_list',
       'income_rebuild',
       'receipts_compare',
@@ -129,6 +130,7 @@ describe('/mcp: protocolo e acesso', () => {
       'expenses_import',
       'expenses_label',
       'fuel_link',
+      'health_import_exam',
       'income_rebuild',
       'receipts_import',
       'receipts_set_need',
@@ -311,6 +313,40 @@ describe('/mcp: ferramentas de importação', () => {
 });
 
 describe('/mcp: Saúde, talões e validação de mês', () => {
+  it('health_import_exam simula por padrão, grava com apply e ignora repetidos', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('mcp');
+    h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
+    h.d
+      .prepare(
+        "INSERT INTO health_members (id, name, kind, rev, updated_at) VALUES ('m1', 'Fulano Exemplo', 'human', 1, 'x')",
+      )
+      .run();
+    const laudo = {
+      member: 'm1',
+      exam: { date: '2026-11-10', lab: 'Lab Exemplo', episode: 'ep1' },
+      results: [
+        { test: 'hba1c', value: '5,4', low: 4, high: 5.6 },
+        { test: 'acr', text: 'Negativo', flag: 'ok' },
+      ],
+    };
+    const n = (t: string) => (h.d.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n;
+    const dry = await call(h, token, 'health_import_exam', laudo);
+    expect(dry.data).toMatchObject({ dryRun: true, applied: false });
+    expect(n('health_results')).toBe(0);
+    const ok = await call(h, token, 'health_import_exam', { ...laudo, apply: true });
+    expect(ok.data).toMatchObject({ applied: true });
+    expect(n('health_exams')).toBe(1);
+    expect(n('health_results')).toBe(2);
+    const again = await call(h, token, 'health_import_exam', { ...laudo, apply: true });
+    expect(again.data).toMatchObject({ applied: false, counts: { 'health_results:repeated': 2 } });
+    expect(n('health_results')).toBe(2);
+    const bad = await call(h, token, 'health_import_exam', { ...laudo, results: [{ test: 'xyz', value: 1 }] });
+    expect(bad.isError).toBe(true);
+    const nomember = await call(h, token, 'health_import_exam', { ...laudo, member: 'zz' });
+    expect(nomember.isError).toBe(true);
+  });
+
   it('health_list, receipts_report e receipts_compare leem sem gravar', async () => {
     const h = harness();
     const { token } = await h.addDevice('mcp');

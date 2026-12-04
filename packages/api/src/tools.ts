@@ -17,8 +17,10 @@ import { listCategories, listRules, loadExpenses, queryExpenses } from './expens
 import {
   bankLinesSchema,
   expensesSchema,
+  healthExamSchema,
   planBankLines,
   planExpenses,
+  planHealthExam,
   planTolls,
   runPlan,
   tollsSchema,
@@ -469,6 +471,12 @@ export const IMPORT_TOOLS: Tool[] = [
     'Importa o CSV da Via Verde (texto já decodificado) em car_tolls; repetidas são ignoradas. Até 500 passagens.',
     tollsSchema,
     planTolls,
+  ),
+  importTool(
+    'health_import_exam',
+    'Importa um laudo de exames ({member, exam:{date,issued,lab,place,episode,notes}, results:[{test,value|text,cmp,unit,low,high,highExcl,refText,flag}]}) em health_exams e health_results; ids derivados, repetidos são ignorados. O membro precisa existir; resultado inválido aborta tudo.',
+    healthExamSchema,
+    planHealthExam,
   ),
 ];
 

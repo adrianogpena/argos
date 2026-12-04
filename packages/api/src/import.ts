@@ -1,4 +1,5 @@
 import { parseCsv } from '@argos/core/car';
+import { examRecord, resultRecord } from '@argos/core/health';
 import { type BuildEntry, buildRecords, isMonth, type LearnedRule } from '@argos/core/money';
 import type { Hono } from 'hono';
 import { z } from 'zod';
@@ -348,6 +349,106 @@ export const planRows = async (
   }
   if (stmts.length) stmts.push(audit(db, at, deviceId, 'import', group, at, null, counts));
   return { entity: group, stmts, counts };
+};
+
+// --- laudo de exames (formato do v1: member + exam + results) ---
+
+const num = z.union([z.number(), z.string().max(40)]);
+export const healthExamSchema = z.object({
+  member: z.string().min(1).max(40),
+  exam: z.object({
+    date: z.string(),
+    issued: z.string().optional(),
+    lab: z.string().optional(),
+    place: z.string().optional(),
+    episode: z.string().optional(),
+    notes: z.string().optional(),
+  }),
+  results: z
+    .array(
+      z.object({
+        test: z.string(),
+        date: z.string().optional(),
+        value: num.nullish(),
+        text: z.string().optional(),
+        cmp: z.string().optional(),
+        unit: z.string().optional(),
+        low: num.nullish(),
+        high: num.nullish(),
+        highExcl: z.boolean().optional(),
+        refText: z.string().optional(),
+        flag: z.string().optional(),
+      }),
+    )
+    .min(1)
+    .max(IMPORT_MAX_ITEMS),
+});
+
+export const planHealthExam = async (
+  db: D1,
+  a: z.infer<typeof healthExamSchema>,
+  at: string,
+  deviceId: string | null,
+): Promise<Planned> => {
+  const member = await db.prepare('SELECT id FROM health_members WHERE id = ?').bind(a.member).first<{ id: string }>();
+  if (!member) throw new Error(`member não existe: ${a.member}`);
+  const ex = examRecord({ ...a.exam, member: a.member });
+  if (!ex.ok) throw new Error(`exam inválido: ${ex.error}`);
+  const errors: string[] = [];
+  const seen = new Set<string>();
+  const results = a.results.flatMap((r, i) => {
+    const rr = resultRecord({ ...r, date: r.date ?? a.exam.date, member: a.member, source: ex.rec.id });
+    if (!rr.ok) {
+      errors.push(`results[${i}] (${r.test}): ${rr.error}`);
+      return [];
+    }
+    if (seen.has(rr.rec.id)) {
+      errors.push(`results[${i}] (${r.test}): repetido no laudo (${rr.rec.id})`);
+      return [];
+    }
+    seen.add(rr.rec.id);
+    return [rr.rec];
+  });
+  if (errors.length) throw new Error(`laudo inválido, nada importado: ${errors.join('; ')}`);
+  const e = ex.rec;
+  const rows = [
+    {
+      table: 'health_exams',
+      row: {
+        id: e.id,
+        member_id: e.member,
+        date: e.date,
+        issued: e.issued ?? null,
+        lab: e.lab ?? null,
+        place: e.place ?? null,
+        episode: e.episode ?? null,
+        notes: e.notes ?? null,
+        updated_at: at,
+      },
+    },
+    ...results.map((r) => ({
+      table: 'health_results',
+      row: {
+        id: r.id,
+        exam_id: e.id,
+        member_id: r.member,
+        test: r.test,
+        date: r.date,
+        value: r.value ?? null,
+        cmp: r.cmp ?? null,
+        text: r.text ?? null,
+        unit: r.unit,
+        low: r.low ?? null,
+        high: r.high ?? null,
+        high_excl: r.highExcl ? 1 : null,
+        ref_text: r.refText ?? null,
+        flag: r.flag ?? null,
+      },
+    })),
+  ];
+  const planned = await planRows(db, 'health-exam', { rows }, at, deviceId);
+  if ('error' in planned) throw new Error(planned.error);
+  return planned;
 };
 
 // --- execução ---
