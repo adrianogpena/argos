@@ -3,6 +3,15 @@ import { z } from 'zod';
 import { listBankMonths, loadBankMonth } from './bank.js';
 import type { D1 } from './d1.js';
 import { listCategories, listRules, queryExpenses } from './expenses.js';
+import {
+  bankLinesSchema,
+  expensesSchema,
+  planBankLines,
+  planExpenses,
+  planTolls,
+  runPlan,
+  tollsSchema,
+} from './import.js';
 import { loadStatus } from './system.js';
 import { audit, classification, ensureCategory, isLive, updateClassification, upsertRule } from './write.js';
 
@@ -34,7 +43,7 @@ const need = z.enum(['essential', 'flexible', '']);
 const month = z.string().refine(isMonth, 'use AAAA-MM');
 const tool = <S extends z.ZodType>(t: Tool<S>): Tool => t as unknown as Tool;
 
-export const TOOLS: Tool[] = [
+const BASE_TOOLS: Tool[] = [
   tool({
     name: 'status',
     description: 'Modo do banco (mirror ou live), data da última sincronização e datas dos feeds.',
@@ -217,3 +226,47 @@ export const TOOLS: Tool[] = [
     },
   }),
 ];
+
+const applyFlag = z.object({ apply: z.boolean().default(false) });
+const importTool = <S extends z.ZodObject>(
+  name: string,
+  description: string,
+  schema: S,
+  plan: (db: D1, a: z.infer<S>, at: string, deviceId: string | null) => ReturnType<typeof planTolls>,
+): Tool =>
+  tool({
+    name,
+    description: `${description} Por padrão só simula (apply:false); apply:true grava (só em modo live).`,
+    schema: schema.extend(applyFlag.shape),
+    readOnly: false,
+    run: async (args, { db, now, deviceId }) => {
+      const a = args as z.infer<S> & { apply: boolean };
+      if (a.apply && !(await isLive(db))) throw new Error('mirror_readonly: banco em modo espelho; nada foi gravado');
+      const { apply, ...rest } = a;
+      const r = await plan(db, rest as z.infer<S>, new Date(now()).toISOString(), deviceId);
+      return runPlan(db, r, apply);
+    },
+  });
+
+export const IMPORT_TOOLS: Tool[] = [
+  importTool(
+    'bank_import_lines',
+    'Arquiva as linhas de um extrato bancário (mês stmt AAAA-MM) em bank_lines; repetidas são ignoradas. Até 500 linhas por chamada.',
+    bankLinesSchema,
+    planBankLines,
+  ),
+  importTool(
+    'expenses_import',
+    'Gera gastos a partir das entradas do extrato (data, valor em centavos, desc, categoria/tipo/rótulo opcionais), aplicando as regras aprendidas; regra com skip descarta, repetidos são pulados. Até 500 entradas.',
+    expensesSchema,
+    planExpenses,
+  ),
+  importTool(
+    'tolls_import',
+    'Importa o CSV da Via Verde (texto já decodificado) em car_tolls; repetidas são ignoradas. Até 500 passagens.',
+    tollsSchema,
+    planTolls,
+  ),
+];
+
+export const TOOLS: Tool[] = [...BASE_TOOLS, ...IMPORT_TOOLS];

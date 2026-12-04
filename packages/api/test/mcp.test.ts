@@ -82,13 +82,16 @@ describe('/mcp: protocolo e acesso', () => {
       tools: { name: string; inputSchema: { type: string }; annotations: { readOnlyHint: boolean } }[];
     };
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'bank_import_lines',
       'bank_month_report',
       'bank_months',
       'expenses_confirm',
+      'expenses_import',
       'expenses_review',
       'rule_set',
       'rules_list',
       'status',
+      'tolls_import',
     ]);
     expect(tools.every((t) => t.inputSchema.type === 'object')).toBe(true);
     expect(
@@ -96,7 +99,7 @@ describe('/mcp: protocolo e acesso', () => {
         .filter((t) => !t.annotations.readOnlyHint)
         .map((t) => t.name)
         .sort(),
-    ).toEqual(['expenses_confirm', 'rule_set']);
+    ).toEqual(['bank_import_lines', 'expenses_confirm', 'expenses_import', 'rule_set', 'tolls_import']);
   });
 
   it('aceita lote de mensagens', async () => {
@@ -243,5 +246,30 @@ describe('/mcp: ferramentas de escrita', () => {
       skip: 1,
       rev: 2,
     });
+  });
+});
+
+describe('/mcp: ferramentas de importação', () => {
+  const linhas = {
+    stmt: '2026-11',
+    lines: [{ account: 'Conta', date: '2026-11-03', desc: 'COMPRA LOJA EXEMPLO', amountCents: -1250, seq: 1 }],
+  };
+
+  it('simulam por padrão; apply grava em modo live e recusa em espelho', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('mcp');
+    const sim = await call(h, token, 'bank_import_lines', linhas);
+    expect(sim.data).toMatchObject({ dryRun: true, applied: false, counts: { new: 1 } });
+    const esp = await call(h, token, 'bank_import_lines', { ...linhas, apply: true });
+    expect(esp.isError).toBe(true);
+    h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
+    const ok = await call(h, token, 'bank_import_lines', { ...linhas, apply: true });
+    expect(ok.data).toMatchObject({ applied: true });
+    const exp = await call(h, token, 'expenses_import', {
+      entries: [{ date: '2026-11-03', amountCents: 1250, desc: 'LOJA EXEMPLO', category: 'Casa' }],
+      apply: true,
+    });
+    expect(exp.data).toMatchObject({ applied: true, counts: { new: 1 } });
+    expect((h.d.prepare('SELECT count(*) AS n FROM expenses').get() as { n: number }).n).toBe(1);
   });
 });
