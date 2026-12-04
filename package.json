@@ -20,6 +20,10 @@
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
+    "wrangler": "4.171.0",
     "zod": "4.6.7"
+  },
+  "dependencies": {
+    "hono": "4.13.23"
   }
 }
