@@ -37,6 +37,34 @@ export const SAMPLES: Record<string, V1Record[]> = {
     },
     { id: 'r2', member: 'm1', test: 'psa', date: '2026-03-01', cmp: '<', value: 0.5, source: 'e1', updatedAt: T },
   ],
+  income: [
+    {
+      id: 'ib1',
+      date: '2026-03-02',
+      amount: 1000,
+      kind: 'salary',
+      key: 'empresa',
+      ref: '2026-03',
+      note: 'x',
+      source: 'bank',
+      updatedAt: T,
+    },
+  ],
+  'car-fuel': [
+    {
+      id: 'f1',
+      date: '2026-03-03',
+      odometer: 1000,
+      liters: 40,
+      total: 60,
+      full: true,
+      fuelLevel: 100,
+      station: 'Posto Exemplo',
+      note: '',
+      pricePerL: 1.5,
+      updatedAt: T,
+    },
+  ],
   'bank-lines': [
     {
       id: 'b20260305-abc1',

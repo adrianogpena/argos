@@ -12,7 +12,8 @@
     "typecheck": "tsc -b packages/core && tsc -p packages/db && tsc -p packages/migrate && tsc -p packages/api",
     "test": "vitest run --project core --project db --project migrate --project api",
     "lint": "biome check packages scripts",
-    "parity": "vitest run --project parity"
+    "parity": "vitest run --project parity",
+    "migrate": "esbuild packages/migrate/src/cli.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/argos-migrate.mjs && node .build/argos-migrate.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

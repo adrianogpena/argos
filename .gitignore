@@ -21,3 +21,4 @@ coverage/
 # Artefatos de build/teste
 *.tsbuildinfo
 .vitest/
+.build/

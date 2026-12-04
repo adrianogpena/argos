@@ -5,5 +5,6 @@ export * from './expenses.js';
 export * from './health.js';
 export * from './prefs.js';
 export * from './receipts.js';
+export * from './run.js';
 export * from './simple.js';
 export * from './sync.js';
