@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { MirrorEntry, V1Record } from './engine.js';
 import { parityMarkdown, runParity, runSync, type V2Client } from './run.js';
+import { runSums, sumsMarkdown, type V2Reader } from './sums.js';
 import type { Batch } from './sync.js';
 
 const readEnv = (file: string): Record<string, string> => {
@@ -48,8 +49,8 @@ const call = async (url: string, token: string, method: string, path: string, bo
 
 const main = async (): Promise<void> => {
   const [cmd, ...flags] = process.argv.slice(2);
-  if (cmd !== 'sync' && cmd !== 'parity') {
-    console.error('uso: argos-migrate sync [--apply] [--only=colecao,colecao] | parity');
+  if (cmd !== 'sync' && cmd !== 'parity' && cmd !== 'sums') {
+    console.error('uso: argos-migrate sync [--apply] [--only=colecao,colecao] | parity | sums');
     process.exit(2);
   }
   const v1env = { ...readEnv(join(homedir(), '.argos-vault.env')), ...process.env };
@@ -84,6 +85,40 @@ const main = async (): Promise<void> => {
       onBatch: (b, i, n) => console.error(`lote ${i}/${n}: ${b.collection} (+${b.upsert.length} -${b.remove.length})`),
     });
     console.log(JSON.stringify({ ...rep, mode: apply ? 'aplicado' : 'dry-run (use --apply para enviar)' }, null, 2));
+    return;
+  }
+  if (cmd === 'sums') {
+    const reader: V2Reader = {
+      table: async (name) => {
+        const rows: Record<string, unknown>[] = [];
+        let after = 0;
+        for (;;) {
+          const r = (await call(v2Url, v2Token, 'GET', `/api/export?table=${name}&limit=1000&after=${after}`)) as {
+            items: Record<string, unknown>[];
+            next: number | null;
+          };
+          rows.push(...r.items);
+          if (r.next === null) return rows;
+          after = r.next;
+        }
+      },
+      monthly: async () =>
+        (
+          (await call(v2Url, v2Token, 'GET', '/api/reports/expenses')) as {
+            monthly: { month: string; total: number }[];
+          }
+        ).monthly,
+    };
+    const rep = await runSums(data, reader);
+    const date = new Date().toISOString().slice(0, 10);
+    const dir = join(homedir(), '.argos', 'v2', 'parity');
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, `sums-${date}.md`);
+    writeFileSync(file, sumsMarkdown(rep, date));
+    console.log(
+      `${rep.green ? 'VERDE' : 'NÃO VERDE'} (${rep.rows.length} comparações, ${rep.mismatches.length} divergentes): ${file}`,
+    );
+    process.exitCode = rep.green ? 0 : 1;
     return;
   }
   const rep = await runParity(data, v2);
