@@ -15,7 +15,7 @@ const v1 = {
 };
 
 const reader = (
-  over: Partial<Record<'expenses' | 'bank_lines' | 'income', Record<string, unknown>[]>> = {},
+  over: Record<string, Record<string, unknown>[]> = {},
   monthly?: { month: string; total: number }[],
 ): V2Reader => ({
   table: async (name) =>
@@ -69,5 +69,35 @@ describe('paridade de somas', () => {
     expect(md).toContain('NÃO VERDE');
     expect(md).toContain('income por mês');
     expect(md).not.toContain('bank_lines por extrato');
+  });
+
+  it('compara os módulos de cartão, carro, faturas e saúde', async () => {
+    const data = {
+      ...v1,
+      'card-lines': [{ id: 'c1', stmt: '2026-11', amount: 50 }],
+      'car-fuel': [{ id: 'f1', date: '2026-11-01', total: 45 }],
+      receipts: [{ id: 'r1', date: '2026-11-05', paid: 12 }],
+      'health-results': [{ id: 'h1', member: 'm1' }],
+    };
+    const ok = reader({
+      card_lines: [{ stmt: '2026-11', amount_cents: 5000 }],
+      car_fuel: [{ month: '2026-11', total_cents: 4500 }],
+      receipts: [{ month: '2026-11', paid_cents: 1200 }],
+      health_results: [{ member_id: 'm1' }],
+    });
+    const green = await runSums(data, ok);
+    expect(green.green).toBe(true);
+    expect(green.rows.map((r) => r.what)).toEqual(
+      expect.arrayContaining([
+        'card_lines por extrato',
+        'car_fuel por mês',
+        'receipts por mês',
+        'health_results por membro',
+      ]),
+    );
+    const bad = await runSums(data, reader({ car_fuel: [{ month: '2026-11', total_cents: 4400 }] }));
+    expect(bad.mismatches.map((m) => m.what).sort()).toEqual(
+      expect.arrayContaining(['car_fuel por mês', 'card_lines por extrato']),
+    );
   });
 });

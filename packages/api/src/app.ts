@@ -8,6 +8,7 @@ import { expenseRoutes } from './expenses.js';
 import { importRoutes } from './import.js';
 import { mcpRoutes } from './mcp.js';
 import { applyBatch, batchSchema, MirrorError } from './mirror.js';
+import { moduleRoutes } from './modules.js';
 import { reportRoutes } from './reports.js';
 import { systemRoutes } from './system.js';
 import type { AppEnv, Clock } from './types.js';
@@ -75,6 +76,7 @@ export const createApp = (now: Clock = Date.now) => {
   bankRoutes(app);
   importRoutes(app, now);
   reportRoutes(app, now);
+  moduleRoutes(app);
   mcpRoutes(app, now);
   deviceRoutes(app, now);
 
