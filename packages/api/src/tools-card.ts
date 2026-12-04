@@ -6,7 +6,9 @@ import {
   cardReport,
   checkStatement,
   impliedTan,
+  lineRecords,
   linkPayments,
+  parseCardText,
 } from '@argos/core/card';
 import { type Expense, type ExpenseRule, incomeRecords, isMonth, MONTH_STATUS } from '@argos/core/money';
 import { z } from 'zod';
@@ -22,6 +24,7 @@ const month = z.string().refine(isMonth, 'use AAAA-MM');
 const applyFlag = { apply: z.boolean().default(false) };
 const tool = <S extends z.ZodType>(t: Tool<S>): Tool => t as unknown as Tool;
 const MAX_WRITES = 500;
+const MAX_TEXT = 200_000;
 const MIRROR = 'mirror_readonly: banco em modo espelho; nada foi gravado';
 
 type StmtDb = Parameters<typeof toStatement>[0];
@@ -188,6 +191,114 @@ export const MONEY_TOOLS: Tool[] = [
           .bind(to, a.undo ? null : at, a.note ?? null, a.undo ? null : JSON.stringify(check), at, a.month),
         audit(db, at, deviceId, 'validate', 'card_statement', a.month, null, { status: to, note: a.note ?? null }),
       ]);
+      return { ...plan, applied: true };
+    },
+  }),
+  tool({
+    name: 'card_import_statement',
+    description:
+      'Importa extratos do cartão a partir do texto do `pdftotext -raw` (um ou vários extratos): grava o cabeçalho (estado pendente), as linhas e liga os pagamentos às saídas do banco. Extratos e linhas já gravados não são alterados. Devolve só contagens e conferências. Por padrão só simula (apply:false); apply:true grava (só em modo live).',
+    schema: z.object({ text: z.string().min(1).max(MAX_TEXT), file: z.string().max(200).optional(), ...applyFlag }),
+    readOnly: false,
+    run: async (a, { db, now, deviceId }) => {
+      const parsed = parseCardText(a.text);
+      if (!parsed.length) throw new Error('parse: nenhum extrato do cartão encontrado no texto');
+      const items = [];
+      const stmts = [];
+      let totalLines = 0;
+      for (const st of parsed) {
+        const lines = lineRecords(st);
+        const check = checkStatement(st);
+        const exists = !!(await db.prepare('SELECT 1 AS x FROM card_statements WHERE stmt = ?').bind(st.stmt).first());
+        const have = new Set(
+          (
+            await inChunks<{ id: string }>(
+              db,
+              'SELECT id FROM card_lines WHERE id IN',
+              lines.map((l) => l.id),
+            )
+          ).map((r) => r.id),
+        );
+        const from = st.from;
+        const to = st.to;
+        const bank = (
+          await all<BankLineRow>(
+            db,
+            `SELECT ${BANK_COLS} FROM bank_lines WHERE account = 'SIMPLES' AND amount_cents < 0 AND date >= date(?, '-7 days') AND date <= date(?, '+7 days')`,
+            from,
+            to,
+          )
+        ).map(toBankLine);
+        const pairs = linkPayments(lines, bank).pairs;
+        totalLines += lines.filter((l) => !have.has(l.id)).length;
+        stmts.push({ st, lines, check, exists, have, pairs });
+        items.push({
+          stmt: st.stmt,
+          existing: exists,
+          lines: lines.length,
+          newLines: lines.filter((l) => !have.has(l.id)).length,
+          check: { ok: check.ok, balance: check.balance, lines: check.lines, imputation: check.imputation },
+          payments: pairs.length,
+        });
+      }
+      const plan = { applied: false, items };
+      if (!a.apply) return plan;
+      if (!(await isLive(db))) throw new Error(MIRROR);
+      if (totalLines > MAX_WRITES) throw new Error(`limit: ${totalLines} linhas; máximo ${MAX_WRITES} por chamada`);
+      const at = new Date(now()).toISOString();
+      const json = (v: unknown) => (v === null || v === undefined ? null : JSON.stringify(v));
+      const writes = stmts.flatMap(({ st, lines, check, have, pairs }) => [
+        db
+          .prepare(
+            'INSERT OR IGNORE INTO card_statements (stmt, n, period_from, period_to, prev_issue, issue, pay_date, option_pct_bp, tan_bp, limit_cents, total_due_cents, min_due_cents, prev_balance_cents, credits_cents, debits_cents, balance_cents, paid, paid_fractioned, debt_detail, next, plans, n_lines, check_result, status, validated_at, file, note, snapshot, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,NULL,NULL,?)',
+          )
+          .bind(
+            st.stmt,
+            st.n,
+            st.from,
+            st.to,
+            st.prevIssue,
+            st.issue,
+            st.payDate,
+            st.optionPctBp,
+            st.tanBp,
+            st.limitCents,
+            st.totalDueCents,
+            st.minDueCents,
+            st.prevBalanceCents,
+            st.creditsCents,
+            st.debitsCents,
+            st.balanceCents,
+            json(st.paid),
+            json(st.paidFractioned),
+            json(st.debtDetail),
+            json(st.next),
+            json(st.plans),
+            lines.length,
+            json({ ok: check.ok, balance: check.balance, lines: check.lines, imputation: check.imputation }),
+            MONTH_STATUS.pending,
+            a.file ?? null,
+            at,
+          ),
+        ...lines
+          .filter((l) => !have.has(l.id))
+          .map((l) =>
+            db
+              .prepare(
+                'INSERT OR IGNORE INTO card_lines (id, stmt, seq, date, value_date, description, amount_cents, credit, kind) VALUES (?,?,?,?,?,?,?,?,?)',
+              )
+              .bind(l.id, l.stmt, l.seq, l.date, l.valueDate, l.desc, l.amountCents, l.credit ? 1 : 0, l.kind),
+          ),
+        ...pairs.map((p) =>
+          db
+            .prepare(
+              "INSERT OR IGNORE INTO links (kind, doc_table, doc_id, target_table, target_id, rule, confidence, confirmed, created_at, created_by) VALUES ('card_payment','card_lines',?,'bank_lines',?,'card_payment',1,1,?,?)",
+            )
+            .bind(p.cardLineId, p.bankLineId, at, deviceId),
+        ),
+        audit(db, at, deviceId, 'import', 'card_statement', st.stmt, null, { lines: lines.length }),
+      ]);
+      await db.batch(writes);
       return { ...plan, applied: true };
     },
   }),

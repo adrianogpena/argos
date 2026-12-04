@@ -141,3 +141,61 @@ describe('/mcp: income_rebuild', () => {
     });
   });
 });
+
+const STATEMENT = `EXTRATO VISA CLASSIC ACTIVOBANK N. 2030/002
+RESUMO DA CONTA
+Extrato de: 2030/04/01 a 2030/04/30 Moeda: EUR
+Emissão do Extrato Anterior: 2030/03/30 Data de Pagamento: 2030/05/11
+Emissão do Extrato Atual: 2030/04/29 Opção de Pagamento: 15 %
+Total a Pagar: 20.00
+TAN Pagamento Percentual: 17.400%
+RESUMO DE MOVIMENTOS
+Créditos Débitos Saldo em Dívida à Data
+do Extrato Atual
+1 121.00 50.00 25.50 1 096.50
+DETALHE DOS MOVIMENTOS
+Data
+Mov.
+Data
+Valor
+Descritivo Rede Débito Crédito
+04/05 04/06 COMPRA 1234 TUI 1 TUI VIS 25.50
+04/01 04/10 >PAGAMENTO CARTAO CREDITO 50.00
+`;
+
+describe('/mcp: card_import_statement', () => {
+  it('simula, grava em live, liga o pagamento ao banco e reimportar não duplica', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('mcp');
+    h.d
+      .prepare(
+        "INSERT INTO bank_lines (id, account, date, description, amount_cents, balance_cents, seq, stmt, imported_at) VALUES ('b1', 'SIMPLES', '2030-04-10', 'CARTAO CREDITO', -5000, 100, 1, '2030-04', 'x')",
+      )
+      .run();
+    const plan = (await call(h, token, 'card_import_statement', { text: STATEMENT })).data;
+    expect(plan).toMatchObject({
+      applied: false,
+      items: [{ stmt: '2030-04', existing: false, lines: 2, newLines: 2, payments: 1 }],
+    });
+    expect(h.d.prepare('SELECT COUNT(*) AS n FROM card_statements').get()).toEqual({ n: 0 });
+    expect((await call(h, token, 'card_import_statement', { text: STATEMENT, apply: true })).isError).toBe(true);
+    live(h);
+    expect(
+      (await call(h, token, 'card_import_statement', { text: STATEMENT, apply: true, file: 'x.pdf' })).data,
+    ).toMatchObject({
+      applied: true,
+    });
+    expect(h.d.prepare('SELECT stmt, status, n_lines, file FROM card_statements').get()).toEqual({
+      stmt: '2030-04',
+      status: 'pendente',
+      n_lines: 2,
+      file: 'x.pdf',
+    });
+    expect(h.d.prepare('SELECT COUNT(*) AS n FROM card_lines').get()).toEqual({ n: 2 });
+    expect(h.d.prepare("SELECT target_id FROM links WHERE kind = 'card_payment'").all()).toEqual([{ target_id: 'b1' }]);
+    const again = (await call(h, token, 'card_import_statement', { text: STATEMENT, apply: true })).data;
+    expect(again).toMatchObject({ items: [{ existing: true, newLines: 0 }] });
+    expect(h.d.prepare('SELECT COUNT(*) AS n FROM card_lines').get()).toEqual({ n: 2 });
+    expect((await call(h, token, 'card_import_statement', { text: 'nada' })).isError).toBe(true);
+  });
+});
