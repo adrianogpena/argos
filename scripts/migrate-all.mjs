@@ -123,7 +123,12 @@ const main = async () => {
     if (!url) fail('URL do Worker não encontrada na saída do deploy');
     const bt = randomBytes(32).toString('hex');
     if ((await wrangler(['secret', 'put', 'BOOTSTRAP_TOKEN'], { input: bt })).code !== 0) fail('secret put falhou');
-    const res = await fetch(`${url}/api/bootstrap`, { method: 'POST', headers: { authorization: `Bearer ${bt}` } });
+    let res;
+    for (let i = 0; i < 5; i++) {
+      await new Promise((r) => setTimeout(r, 6000));
+      res = await fetch(`${url}/api/bootstrap`, { method: 'POST', headers: { authorization: `Bearer ${bt}` } });
+      if (res.status !== 401) break;
+    }
     if (!res.ok) fail(`bootstrap respondeu ${res.status}`);
     const { token } = await res.json();
     writeFileSync(target.envFile, `V2_URL=${url}\nV2_TOKEN=${token}\n`);
