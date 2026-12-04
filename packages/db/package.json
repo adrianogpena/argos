@@ -1,0 +1,8 @@
+{
+  "name": "@argos/db",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./migrations": "./src/migrations.ts"
+  }
+}

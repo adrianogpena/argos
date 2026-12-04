@@ -1,7 +1,30 @@
 {
   "name": "argos",
   "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "phone": "node tools/phone.mjs"
+    "phone": "node tools/phone.mjs",
+    "typecheck": "tsc -b packages/core && tsc -p packages/db && tsc -p packages/migrate && tsc -p packages/api && tsc -p packages/worker",
+    "test": "vitest run --project core --project db --project migrate --project api",
+    "lint": "biome check packages scripts",
+    "parity": "vitest run --project parity",
+    "migrate": "esbuild packages/migrate/src/cli.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/argos-migrate.mjs && node .build/argos-migrate.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.171.0",
+    "zod": "4.6.7"
+  },
+  "dependencies": {
+    "hono": "4.13.23"
   }
 }

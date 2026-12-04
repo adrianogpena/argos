@@ -1,0 +1,15 @@
+{
+  "name": "@argos/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./base": "./src/base/index.ts",
+    "./transport": "./src/transport/index.ts",
+    "./car": "./src/car/index.ts",
+    "./health": "./src/health/index.ts",
+    "./money": "./src/money/index.ts",
+    "./card": "./src/card/index.ts",
+    "./home": "./src/home/index.ts",
+    "./documents": "./src/documents/index.ts"
+  }
+}
