@@ -6,6 +6,7 @@ export const stationUrl = (id: number | string): string => `${API}GetDadosPosto?
 export const LIST_URL = `${API}PesquisarPostos?idsTiposComb=2101&qtdPorPagina=5000&pagina=1&orderDesc=0`;
 const FUEL = 'Gasóleo simples';
 
+// biome-ignore lint/suspicious/noExplicitAny: resposta JSON da DGEG sem schema, lida campo a campo com guardas
 type Json = Record<string, any> | null | undefined;
 
 export type StationPrice = { name: string; priceMilli: number; updated: string };

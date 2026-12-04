@@ -17,6 +17,10 @@ export type Profile = {
   window: { minDays: number; maxDays: number; absolute?: boolean };
   wide?: { maxDays: number; requires: 'issuer_mention' };
   oneToOne: true;
+  /** greedy (padrão): cada documento escolhe o melhor alvo, na ordem das datas. global: todos os pares possíveis, do menor |dias| ao maior. */
+  pairing?: 'greedy' | 'global';
+  /** só com pairing global: entre pares possíveis, o valor exato vence a diferença de 1 centavo, mesmo que esteja mais longe no tempo. */
+  preferExact?: boolean;
   excludeTaken: boolean;
   tieBreak: TieBreak[];
   targetFilter?: (t: ReconTarget) => boolean;
@@ -71,10 +75,16 @@ export const PROFILES = {
 };
 
 const mentions = (doc: ReconDoc, t: ReconTarget): boolean => {
-  const text = plain(t.text);
+  const text = ` ${plain(t.text)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .join(' ')} `;
   return (doc.issuerTokens ?? []).some((tok) => {
-    const k = plain(tok).trim();
-    return k !== '' && text.includes(k);
+    const k = plain(tok)
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean)
+      .join(' ');
+    return k !== '' && text.includes(` ${k} `);
   });
 };
 
@@ -88,16 +98,42 @@ export function reconcile(
   const used = new Set<string>(profile.excludeTaken ? taken : []);
   const matched = new Set<string>();
   const out: Match[] = [];
-  const ordered = [...docs].sort((a, b) =>
-    a.date === b.date ? a.id.localeCompare(b.id) : a.date.localeCompare(b.date),
-  );
+  const ordered = [...docs].sort((a, b) => a.date.localeCompare(b.date));
 
   const dist = (d: ReconDoc, t: ReconTarget) => {
     const diff = daysBetween(d.date, t.date);
     return profile.window.absolute ? Math.abs(diff) : diff;
   };
 
+  const confidenceOf = (step: 'short' | 'wide', n: number) => (step === 'wide' ? 0.6 : n === 1 ? 1 : 0.8);
+  const inWindow = (doc: ReconDoc, t: ReconTarget, step: 'short' | 'wide'): boolean => {
+    if (Math.abs(t.amountCents - doc.amountCents) > profile.amountTolCents) return false;
+    const d = dist(doc, t);
+    if (step === 'short') return d >= profile.window.minDays && d <= profile.window.maxDays;
+    if (!profile.wide) return false;
+    return d >= profile.window.maxDays + 1 && d <= profile.wide.maxDays && mentions(doc, t);
+  };
+
+  const runGlobal = (step: 'short' | 'wide') => {
+    const pairs: { doc: ReconDoc; t: ReconTarget; n: number }[] = [];
+    for (const doc of docs) {
+      if (matched.has(doc.id)) continue;
+      const cands = pool.filter((t) => !used.has(t.id) && inWindow(doc, t, step));
+      for (const t of cands) pairs.push({ doc, t, n: cands.length });
+    }
+    const gap = (x: { doc: ReconDoc; t: ReconTarget }) =>
+      profile.preferExact ? Math.abs(x.t.amountCents - x.doc.amountCents) : 0;
+    pairs.sort((a, b) => gap(a) - gap(b) || Math.abs(dist(a.doc, a.t)) - Math.abs(dist(b.doc, b.t)));
+    for (const { doc, t, n } of pairs) {
+      if (matched.has(doc.id) || used.has(t.id)) continue;
+      used.add(t.id);
+      matched.add(doc.id);
+      out.push({ docId: doc.id, targetId: t.id, confidence: confidenceOf(step, n), step });
+    }
+  };
+
   const run = (step: 'short' | 'wide') => {
+    if (profile.pairing === 'global') return runGlobal(step);
     for (const doc of ordered) {
       if (matched.has(doc.id)) continue;
       const cands = pool.filter((t) => {
@@ -122,7 +158,7 @@ export function reconcile(
             if (x !== 0) return x;
           }
         }
-        return a.id.localeCompare(b.id);
+        return 0;
       });
       const best = sorted[0] as ReconTarget;
       used.add(best.id);

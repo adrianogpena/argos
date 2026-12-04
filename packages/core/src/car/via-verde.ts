@@ -74,9 +74,9 @@ export function parseCsv(text: string): { rows: TollRecord[]; skipped: string[] 
     op: col('operador'),
     sv: col('servi'),
     dp: col('data pagamento'),
-    en: head.findIndex((h) => h === 'entrada'),
+    en: head.indexOf('entrada'),
     ex: head.findIndex((h) => /^sa.da$/.test(h)),
-    v: head.findIndex((h) => h === 'valor'),
+    v: head.indexOf('valor'),
   };
   const rows: TollRecord[] = [];
   const skipped: string[] = [];

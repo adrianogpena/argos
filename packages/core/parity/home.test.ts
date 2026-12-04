@@ -33,13 +33,14 @@ describe('home-core', () => {
   it('homeSummary without any data', () => {
     same(h1.homeSummary({}, '2026-12-04'), { ...core.homeSummary({}, '2026-12-04'), fallback: undefined });
   });
-  // I-04: when the current month has no expenses core falls back to the last statement month; v1 shows month 0.
-  it.fails('homeSummary when the current month is empty: bank expense only in 2026-10, today 2026-12-04', () => {
+  // I-04, decisão: com o mês atual vazio o core mostra o último mês de extrato (`fallback`); o v1 mostrava o mês zerado.
+  it('homeSummary when the current month is empty: bank expense only in 2026-10, today 2026-12-04', () => {
     const e1 = [{ date: '2026-10-05', amount: 10, source: 'bank' }];
     const ec = [{ date: '2026-10-05', amountCents: 1000, source: 'bank' }];
     const a = h1.homeSummary({ expenses: e1 }, '2026-12-04');
     const b = core.homeSummary({ expenses: ec }, '2026-12-04');
-    expect(b.month).toBe(a.month);
+    expect(b.fallback).toBe(true);
+    expect(b.month).not.toBe(a.month);
   });
 });
 

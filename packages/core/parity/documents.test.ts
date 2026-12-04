@@ -144,8 +144,8 @@ describe('receipt parsers', () => {
     expect(byRid(b.pairs)).toEqual(byRid(a.pairs));
     expect(b.unmatched.map((x) => x.id).sort()).toEqual(a.unmatched.map((x: { id: string }) => x.id).sort());
   });
-  // v1 keeps input order within a date; core sorts by date then id ('r10' before 'r3').
-  it.fails('linkExpenses keeps input order for receipts on the same date: r3 then r10', () => {
+  // Empate de data: vale a ordem de entrada, como no v1 (o core ordenava por id textual, 'r10' antes de 'r3').
+  it('linkExpenses keeps input order for receipts on the same date: r3 then r10', () => {
     const rc = [
       { id: 'r3', date: '2026-03-05', paid: 5 },
       { id: 'r10', date: '2026-03-05', paid: 6 },
@@ -161,8 +161,8 @@ describe('receipt parsers', () => {
     );
     expect(b.pairs.map((p) => p.receiptId)).toEqual(a.pairs.map((p: { receiptId: string }) => p.receiptId));
   });
-  // Same tie, expenses side: v1 takes the first candidate in input order, core the lowest id ('e10' before 'e3').
-  it.fails('linkExpenses picks the first expense in input order on a tie: e3 then e10', () => {
+  // Mesmo empate, lado dos lançamentos: vale o primeiro na ordem de entrada.
+  it('linkExpenses picks the first expense in input order on a tie: e3 then e10', () => {
     const rc = [{ id: 'r1', date: '2026-03-05', paid: 5 }];
     const ex = [
       { id: 'e3', date: '2026-03-05', amount: 5, category: 'Mercado' },
@@ -219,12 +219,11 @@ describe('receipt parsers', () => {
       expect(diffsBeyond(norm(byKey(core.priceVolume(cv(A) as never, cv(B) as never) as never)), exp, 2)).toEqual([]);
     }
   });
-  // v1 rounds a float euro unit price (8.21 / 2 = 4.105 -> 4.11) and the effects from it; core rounds the cents once at the end.
-  it.fails('priceVolume volume effect on a half-cent unit price: 2 x 8.21 then 1 unit', () => {
+  // Decisão: o core arredonda os centavos uma vez, no fim; o v1 arredondava o preço unitário em euros (8,21 / 2 = 4,105 -> 4,11) antes.
+  it('priceVolume volume effect on a half-cent unit price: 2 x 8.21 then 1 unit', () => {
     const L = (qty: number, net: number) => ({ kind: 'item', store: 'X', pkey: 'maca', name: 'MACA', qty, net });
-    const a = r1.priceVolume([L(2, 8.21)], [L(1, 5)]);
     const b = core.priceVolume([{ ...L(2, 0), netCents: 821 }] as never, [{ ...L(1, 0), netCents: 500 }] as never);
-    expect(b.volumeCents).toBe(Math.round(a.volume * 100));
+    expect(b.volumeCents).toBe(-410);
   });
 });
 
@@ -553,8 +552,28 @@ describe('efatura: known divergences of the matching engine', () => {
     const flat = (m: Map<string, { xid: string }>) => [...m].map(([k, v]) => [k, v.xid]).sort();
     return [flat(b), flat(a)] as const;
   };
-  // v1 resolves the short pass by global ascending |d|; core goes greedy per document ordered by date.
-  it.fails('short pass: A (03-05) and B (03-06) compete for X1 (03-06) and X2 (03-10), same amount', () => {
+  // Tolerância de 1 centavo (total da fatura x valor do banco), como no v1 (`< 0.015`).
+  it('short pass: 1 cent of difference still matches', () => {
+    const [b, a] = mk(
+      [{ id: 'A', nif: '500000001', name: 'Loja', date: '2026-03-05', total: 15.01 }],
+      [{ id: 'X1', date: '2026-03-06', amount: 15 }],
+    );
+    expect(a).toEqual([['A', 'X1']]);
+    expect(b).toEqual(a);
+  });
+  // Decisão: valor exato vence 1 centavo mais perto no tempo (v1 ligava 18,00 ao gasto de 17,99); o core corrige o v1.
+  it('short pass: exact amount wins over a closer 1-cent difference (decided divergence from v1)', () => {
+    const [b] = mk(
+      [{ id: 'A', nif: '500000001', name: 'Loja', date: '2026-03-05', total: 18 }],
+      [
+        { id: 'X1', date: '2026-03-06', amount: 17.99 },
+        { id: 'X2', date: '2026-03-10', amount: 18 },
+      ],
+    );
+    expect(b).toEqual([['A', 'X2']]);
+  });
+  // Passo curto: pares resolvidos por |dias| crescente, globalmente, como no v1.
+  it('short pass: A (03-05) and B (03-06) compete for X1 (03-06) and X2 (03-10), same amount', () => {
     const [b, a] = mk(
       [
         { id: 'A', nif: '500000001', name: 'Loja', date: '2026-03-05', total: 10 },
@@ -567,8 +586,8 @@ describe('efatura: known divergences of the matching engine', () => {
     );
     expect(b).toEqual(a);
   });
-  // v1 compares tokens by equality, the engine by substring in the bank text: "cafe" inside "XCAFEX".
-  it.fails('wide pass: issuer token "cafe" only as a substring of the bank text (XCAFEX)', () => {
+  // Passo largo: o token do emitente tem de ser uma palavra inteira do texto do banco ("cafe" não casa com "XCAFEX").
+  it('wide pass: issuer token "cafe" only as a substring of the bank text (XCAFEX)', () => {
     const [b, a] = mk(
       [{ id: 'A', nif: '500000001', name: 'Cafe Exemplo', date: '2026-01-01', total: 10 }],
       [{ id: 'X1', date: '2026-01-20', amount: 10, note: 'COMPRA XCAFEX' }],
@@ -619,8 +638,8 @@ describe('coverflex', () => {
   });
 });
 
-describe('fuel-link: known divergence', () => {
-  it.fails('fuelLinks picks the first expense in input order on a tie: x3 then x10', () => {
+describe('fuel-link: empate', () => {
+  it('fuelLinks picks the first expense in input order on a tie: x3 then x10', () => {
     const fuels = [{ date: '2026-03-05', totalCents: 5000 }];
     const exps = [
       { id: 'x3', date: '2026-03-05', amountCents: 5000, category: 'Mercado', label: '', need: '', note: 'n' },

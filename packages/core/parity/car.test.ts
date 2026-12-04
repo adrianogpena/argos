@@ -75,12 +75,11 @@ describe('car-core', () => {
       } else if (!a.ok && !b.ok) expect(b.error).toBe(a.error);
     }
   });
-  // v1 pricePerL is a float (0.32249999999999995 -> 322); core rounds the exact half up (323).
-  it.fails('fuelRecord priceMilli on an exact half-milli: liters 56, total 18.06', () => {
+  // Decisão: o core arredonda a metade exata para cima (323); o v1 dava 322 por erro de float (0.32249999999999995).
+  it('fuelRecord priceMilli on an exact half-milli: liters 56, total 18.06', () => {
     const raw = { date: '2025-01-01', odometer: 1, liters: '56', total: '18.06' };
-    const a = c1.fuelRecord(raw);
     const b = core.fuelRecord(raw);
-    expect(b.ok && b.rec.priceMilli).toBe(Math.round(a.rec.pricePerL * 1000));
+    expect(b.ok && b.rec.priceMilli).toBe(323);
   });
   it('consumption, summary, monthlySpend', () => {
     const fs = genFuels(new Rng(23), 120);
@@ -169,10 +168,11 @@ describe('car-core', () => {
     expect(core.monthlyKm(pb.slice(0, 1))).toEqual(c1.monthlyKm(pa.slice(0, 1)));
     for (const p of [0, 12.4, 55, 100, Number.NaN]) expect(core.litersFromLevel(p)).toBe(c1.litersFromLevel(p));
   });
-  // v1 num() only swaps the comma ("1.234,5" -> NaN, error odometer); core parseNum drops the thousands dot and accepts it.
-  it.fails('fuelRecord accepts a thousands separator in v1 too ("1.234,5")', () => {
+  // Decisão: o core aceita o ponto de milhar ("1.234,5"); o v1 só trocava a vírgula e dava erro de odômetro.
+  it('fuelRecord accepts a thousands separator ("1.234,5")', () => {
     const raw = { date: '2025-01-01', odometer: '1.234,5', liters: '10', total: '10' };
-    expect(core.fuelRecord(raw).ok).toBe(c1.fuelRecord(raw).ok);
+    expect(c1.fuelRecord(raw).ok).toBe(false);
+    expect(core.fuelRecord(raw).ok).toBe(true);
   });
 });
 

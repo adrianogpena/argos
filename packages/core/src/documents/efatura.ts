@@ -156,7 +156,13 @@ export function matchInvoices(invoices: InvoiceLike[], expenses: EfaturaExpense[
   };
 
   // 1) passo curto, sem exigir menção ao emitente
-  for (const m of reconcile(docsOf(inv, new Map()), targets, PROFILES.coverflex)) record(m);
+  for (const m of reconcile(docsOf(inv, new Map()), targets, {
+    ...PROFILES.coverflex,
+    amountTolCents: 1,
+    pairing: 'global',
+    preferExact: true,
+  }))
+    record(m);
 
   // assinaturas por NIF: tokens do nome + tokens recorrentes nos lançamentos já ligados
   const per = new Map<string, EfaturaExpense[]>();
@@ -182,7 +188,11 @@ export function matchInvoices(invoices: InvoiceLike[], expenses: EfaturaExpense[
   const issuer = new Map([...sig].map(([nif, s]) => [nif, [...s]]));
   const rest = inv.filter((i) => !link.has(i.id));
   const free = targets.filter((t) => !used.has(t.id));
-  for (const m of reconcile(rest.length ? docsOf(rest, issuer) : [], free, PROFILES.efatura)) {
+  for (const m of reconcile(rest.length ? docsOf(rest, issuer) : [], free, {
+    ...PROFILES.efatura,
+    pairing: 'global',
+    preferExact: true,
+  })) {
     if (m.step === 'wide') record(m);
   }
   return link;

@@ -53,11 +53,11 @@ export function isWatched(path) {
 
 function selfTest() {
   const cases = [
-    ['PT50' + '0'.repeat(21), true],
+    [`PT50${'0'.repeat(21)}`, true],
     ['alguem@gmail.com', true],
     ['alguem@example.com', false],
-    ['ag2_' + 'a'.repeat(24), true],
-    ['Bearer ' + 'A'.repeat(24), true],
+    [`ag2_${'a'.repeat(24)}`, true],
+    [`Bearer ${'A'.repeat(24)}`, true],
     ['a'.repeat(64), true],
     ['NIF 234567890', true],
     ['NIF 123456789', false],

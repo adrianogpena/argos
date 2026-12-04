@@ -237,6 +237,7 @@ export function serviceRecord(s: Raw): Result<ServiceRecord> {
   const rec: ServiceRecord = {
     id: String(s.id ?? ''),
     date,
+    // biome-ignore lint/complexity/useMathMinMax: NaN deve virar 0 (Math.max devolveria NaN)
     odometer: odometer >= 0 ? odometer : 0,
     kind,
     costCents: cost >= 0 ? toCents(cost) : 0,

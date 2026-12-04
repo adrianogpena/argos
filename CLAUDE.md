@@ -2,6 +2,14 @@
 
 Este arquivo registra o que foi decidido na conversa que originou o projeto. Leia inteiro antes de mexer em qualquer coisa. O dono fala português (Brasil); converse e escreva as telas novas em português. O app de ônibus herdado está em inglês, e pode continuar assim.
 
+## Argos v2: migração da lógica para TypeScript (em andamento)
+
+- `packages/core` (`@argos/core`) é a lógica de `lib/*.js` portada para TypeScript, em módulos por assunto: `base`, `transport`, `car`, `health`, `money`, `card`, `home`, `documents`. Valores em **centavos inteiros** (`amountCents`, `priceMilli`, `balanceCents`), não em euros decimais.
+- **As páginas ainda usam `lib/*.js` (v1).** Nada importa `@argos/core` ainda e não há build para o navegador. Trocar as páginas para o core é a próxima etapa.
+- `packages/core/parity` roda v1 e core com as mesmas entradas fictícias e compara. Divergência conhecida e ainda não decidida fica como `it.fails` com um comentário que explica a diferença (hoje nenhuma). Ao decidir, troque por `it`: corrigindo o core, ou fixando o valor do core com a decisão no comentário. Nunca rode a parity com dados reais do cofre dentro do repositório.
+- Comandos: `npm run typecheck`, `npm test` (core), `npm run parity`, `npm run lint` (biome). Os testes `node test/*.test.mjs` continuam valendo para o v1.
+- `*.tsbuildinfo` e `.vitest/` não vão para o git.
+
 ## O que é
 
 Um painel pessoal (dashboard) para os dados do dia a dia do dono. Nasceu como **Paragem**, um app de ônibus (STCP e UNIR, Porto), e vai virar **Argos**, com módulos:

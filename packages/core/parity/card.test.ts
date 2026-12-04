@@ -258,14 +258,12 @@ describe('card-forecast', () => {
     expect(core.MODES).toEqual(f1.MODES);
     expect(core.monthsBetween('2030-01', '2031-03')).toBe(f1.monthsBetween('2030-01', '2031-03'));
   });
-  // v1 rounds 3972.90 * 15 / 100 = 595.935 in float euros to 595.93; core rounds the exact 59593.5 cents up to 59594.
-  it.fails('installment on an exact half cent: balance 3972.90, 15%', () => {
-    expect(core.installment(397290, 1500)).toBe(Math.round(f1.installment(3972.9, 15) * 100));
+  // Decisão: o core arredonda os 59593,5 centavos exatos para cima (59594); o v1 dava 595,93 por erro de float.
+  it('installment on an exact half cent: balance 3972.90, 15%', () => {
+    expect(core.installment(397290, 1500)).toBe(59594);
   });
-  // v1 float euros vs core integer cents: the half-cent installment above shifts later rows; bulk compare allows 25 cents (480-month capped runs accumulate it).
-  it.fails('simulate on an exact half-cent installment: balance 3972.90, 15%, first payment', () => {
-    const st = { stmt: '2030-01', balance: 3972.9, optionPct: 15, tan: 16, payDate: '2030-02-11' };
-    const a = f1.simulate(st);
+  // Mesma decisão, na primeira prestação da simulação.
+  it('simulate on an exact half-cent installment: balance 3972.90, 15%, first payment', () => {
     const b = core.simulate({
       stmt: '2030-01',
       balanceCents: 397290,
@@ -273,7 +271,7 @@ describe('card-forecast', () => {
       tanBp: 1600,
       payDate: '2030-02-11',
     });
-    expect(b?.rows[0]?.paymentCents).toBe(Math.round(a.rows[0].payment * 100));
+    expect(b?.rows[0]?.paymentCents).toBe(59594);
   });
   it('simulate: percent and min modes, with plans', () => {
     const opts = [
