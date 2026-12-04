@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import { harness } from './helpers.js';
+
+type H = ReturnType<typeof harness>;
+type Rpc = { jsonrpc: string; id?: number; result?: Record<string, unknown>; error?: { code: number } };
+
+const rpc = async (h: H, token: string, method: string, params?: unknown, id = 1): Promise<Rpc> =>
+  (await (
+    await h.req('/mcp', { method: 'POST', token, body: { jsonrpc: '2.0', id, method, ...(params ? { params } : {}) } })
+  ).json()) as Rpc;
+
+const call = async (h: H, token: string, name: string, args: unknown = {}) => {
+  const r = (await rpc(h, token, 'tools/call', { name, arguments: args })).result as {
+    isError?: boolean;
+    content: { text: string }[];
+  };
+  const body = (r.content[0] as { text: string }).text;
+  return { isError: !!r.isError, data: r.isError ? body : JSON.parse(body) };
+};
+
+const seed = (h: H) => {
+  const { d } = h;
+  d.prepare("INSERT INTO categories (name, sort, builtin) VALUES ('Mercado', 1, 1), ('Casa', 2, 1)").run();
+  const exp = d.prepare(
+    "INSERT INTO expenses (id, date, amount_cents, category, need, source, auto, motivo, merchant_key, created_at, updated_at) VALUES (?, ?, ?, ?, '', 'bank', 1, 'palpite', ?, 'x', 'x')",
+  );
+  exp.run('p1', '2026-12-01', 1000, 'Mercado', 'loja a');
+  exp.run('p2', '2026-12-02', 2000, 'Mercado', 'loja a');
+  exp.run('p3', '2026-11-02', 5000, 'Casa', 'loja b');
+  d.prepare(
+    "INSERT INTO bank_lines (id, account, date, description, amount_cents, balance_cents, seq, stmt, imported_at) VALUES ('b1', 'SIMPLES', '2026-12-02', 'COMPRA X', -700, 9300, 1, '2026-12', 'x')",
+  ).run();
+};
+
+describe('/mcp: protocolo e acesso', () => {
+  it('só escopo mcp e admin; sem token 401; Origin de fora 403; GET 405', async () => {
+    const h = harness();
+    const body = { jsonrpc: '2.0', id: 1, method: 'ping' };
+    expect((await h.req('/mcp', { method: 'POST', body })).status).toBe(401);
+    expect((await h.req('/mcp', { method: 'POST', token: (await h.addDevice('app')).token, body })).status).toBe(403);
+    expect((await h.req('/mcp', { method: 'POST', token: (await h.addDevice('cli')).token, body })).status).toBe(403);
+    const { token } = await h.addDevice('mcp');
+    expect((await h.req('/mcp', { method: 'POST', token, body })).status).toBe(200);
+    expect(
+      (await h.req('/mcp', { method: 'POST', token, body, headers: { origin: 'https://x.example' } })).status,
+    ).toBe(403);
+    expect((await h.req('/mcp', { token })).status).toBe(405);
+    expect((await h.req('/mcp', { method: 'POST', token: (await h.addDevice('admin')).token, body })).status).toBe(200);
+  });
+
+  it('initialize negocia a versão, notificação devolve 202 e método desconhecido dá -32601', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('mcp');
+    const init = await rpc(h, token, 'initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 't', version: '1' },
+    });
+    expect(init.result).toMatchObject({
+      protocolVersion: '2025-06-18',
+      capabilities: { tools: {} },
+      serverInfo: { name: 'argos' },
+    });
+    expect((await rpc(h, token, 'initialize', { protocolVersion: '1999-01-01' })).result?.protocolVersion).toBe(
+      '2025-11-25',
+    );
+    const note = await h.req('/mcp', {
+      method: 'POST',
+      token,
+      body: { jsonrpc: '2.0', method: 'notifications/initialized' },
+    });
+    expect(note.status).toBe(202);
+    expect((await rpc(h, token, 'resources/list')).error?.code).toBe(-32601);
+    const bad = await h.req('/mcp', { method: 'POST', token, body: { nope: true } });
+    expect(bad.status).toBe(400);
+  });
+
+  it('tools/list traz as ferramentas de leitura, todas readOnly, com esquema de entrada', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('mcp');
+    const { tools } = (await rpc(h, token, 'tools/list')).result as {
+      tools: { name: string; inputSchema: { type: string }; annotations: { readOnlyHint: boolean } }[];
+    };
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      'bank_month_report',
+      'bank_months',
+      'expenses_review',
+      'rules_list',
+      'status',
+    ]);
+    expect(tools.every((t) => t.annotations.readOnlyHint && t.inputSchema.type === 'object')).toBe(true);
+  });
+
+  it('aceita lote de mensagens', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('mcp');
+    const res = await h.req('/mcp', {
+      method: 'POST',
+      token,
+      body: [
+        { jsonrpc: '2.0', id: 1, method: 'ping' },
+        { jsonrpc: '2.0', method: 'notifications/initialized' },
+        { jsonrpc: '2.0', id: 2, method: 'ping' },
+      ],
+    });
+    expect(((await res.json()) as Rpc[]).map((r) => r.id)).toEqual([1, 2]);
+  });
+});
+
+describe('/mcp: ferramentas', () => {
+  it('status e rules_list', async () => {
+    const h = harness();
+    seed(h);
+    const { token } = await h.addDevice('mcp');
+    h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'mirror')").run();
+    expect((await call(h, token, 'status')).data).toMatchObject({ mode: 'mirror', lastSync: null });
+    expect((await call(h, token, 'rules_list')).data.categories.map((c: { name: string }) => c.name)).toEqual([
+      'Mercado',
+      'Casa',
+    ]);
+  });
+
+  it('expenses_review agrupa por comerciante, maior total primeiro, e filtra por mês', async () => {
+    const h = harness();
+    seed(h);
+    const { token } = await h.addDevice('mcp');
+    const all = (await call(h, token, 'expenses_review')).data;
+    expect(all.count).toBe(3);
+    expect(all.groups.map((g: { key: string; n: number; totalCents: number }) => [g.key, g.n, g.totalCents])).toEqual([
+      ['loja b', 1, 5000],
+      ['loja a', 2, 3000],
+    ]);
+    const dec = (await call(h, token, 'expenses_review', { month: '2026-12', limit: 1 })).data;
+    expect(dec).toMatchObject({ count: 1, truncated: true });
+  });
+
+  it('bank_months e bank_month_report (linhas só com lines=true)', async () => {
+    const h = harness();
+    seed(h);
+    const { token } = await h.addDevice('mcp');
+    expect((await call(h, token, 'bank_months')).data).toEqual([
+      expect.objectContaining({ month: '2026-12', lines: 1 }),
+    ]);
+    const short = (await call(h, token, 'bank_month_report', { month: '2026-12' })).data;
+    expect(short.report.debitLines).toBeUndefined();
+    expect(short.report.outside.n).toBe(1);
+    expect(
+      (await call(h, token, 'bank_month_report', { month: '2026-12', lines: true })).data.report.debitLines,
+    ).toHaveLength(1);
+  });
+
+  it('erros viram resultado isError, e ferramenta desconhecida vira erro de protocolo', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('mcp');
+    expect((await call(h, token, 'bank_month_report', { month: '2026-13' })).isError).toBe(true);
+    expect((await call(h, token, 'bank_month_report', { month: '2026-01' })).isError).toBe(true);
+    expect((await call(h, token, 'expenses_review', { limit: 9999 })).isError).toBe(true);
+    expect((await rpc(h, token, 'tools/call', { name: 'rm_rf' })).error?.code).toBe(-32602);
+  });
+});

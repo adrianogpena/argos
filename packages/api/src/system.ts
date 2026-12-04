@@ -1,5 +1,6 @@
 import type { Hono } from 'hono';
 import { requireScope } from './auth.js';
+import type { D1 } from './d1.js';
 import { err } from './errors.js';
 import type { AppEnv } from './types.js';
 
@@ -15,6 +16,16 @@ const exportTables = async (db: AppEnv['Bindings']['DB']): Promise<string[]> => 
   return results.map((r) => r.name).filter((n) => !PRIVATE_TABLES.includes(n));
 };
 
+export const loadStatus = async (db: D1) => {
+  const { results } = await db.prepare('SELECT key, value FROM app_meta').all<{ key: string; value: string }>();
+  const meta = Object.fromEntries(results.map((r) => [r.key, r.value]));
+  const last = await db
+    .prepare('SELECT finished_at AS finishedAt FROM sync_runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1')
+    .first<{ finishedAt: string }>();
+  const { mode, ...feeds } = meta;
+  return { mode: mode ?? 'mirror', lastSync: last?.finishedAt ?? null, meta: feeds };
+};
+
 export const systemRoutes = (app: Hono<AppEnv>): void => {
   app.get('/api/me', async (c) => {
     const d = await c.env.DB.prepare('SELECT id, name, scope FROM devices WHERE id = ?')
@@ -23,16 +34,7 @@ export const systemRoutes = (app: Hono<AppEnv>): void => {
     return c.json({ ok: true, device: d });
   });
 
-  app.get('/api/status', async (c) => {
-    const db = c.env.DB;
-    const { results } = await db.prepare('SELECT key, value FROM app_meta').all<{ key: string; value: string }>();
-    const meta = Object.fromEntries(results.map((r) => [r.key, r.value]));
-    const last = await db
-      .prepare('SELECT finished_at AS finishedAt FROM sync_runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1')
-      .first<{ finishedAt: string }>();
-    const { mode, ...feeds } = meta;
-    return c.json({ ok: true, mode: mode ?? 'mirror', lastSync: last?.finishedAt ?? null, meta: feeds });
-  });
+  app.get('/api/status', async (c) => c.json({ ok: true, ...(await loadStatus(c.env.DB)) }));
 
   app.get('/api/export', requireScope('admin', 'cli'), async (c) => {
     const db = c.env.DB;

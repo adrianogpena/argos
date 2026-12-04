@@ -4,6 +4,7 @@ import { bankRoutes } from './bank.js';
 import { deviceRoutes } from './devices.js';
 import { err } from './errors.js';
 import { expenseRoutes } from './expenses.js';
+import { mcpRoutes } from './mcp.js';
 import { applyBatch, batchSchema, MirrorError } from './mirror.js';
 import { reportRoutes } from './reports.js';
 import { systemRoutes } from './system.js';
@@ -70,6 +71,7 @@ export const createApp = (now: Clock = Date.now) => {
   expenseRoutes(app);
   bankRoutes(app);
   reportRoutes(app, now);
+  mcpRoutes(app, now);
   deviceRoutes(app, now);
 
   return app;

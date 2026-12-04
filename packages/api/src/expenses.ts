@@ -1,45 +1,43 @@
+import type { Expense } from '@argos/core/money';
 import type { Hono } from 'hono';
+import type { D1 } from './d1.js';
 import { err } from './errors.js';
 import { monthParam, pageParams } from './page.js';
 import { EXPENSE_COLS, type ExpenseRow, INCOME_COLS, type IncomeRow, toExpense, toIncome } from './rows.js';
 import type { AppEnv } from './types.js';
 
-export const expenseRoutes = (app: Hono<AppEnv>): void => {
-  app.get('/api/expenses', async (c) => {
-    const month = monthParam(c);
-    const page = pageParams(c);
-    const filter = c.req.query('filter');
-    if (month === null || !page || (filter !== undefined && filter !== 'pending'))
-      return c.json(err('validation', 'invalid query'), 400);
-    const where = ['rowid > ?'];
-    const args: unknown[] = [page.after];
-    if (month) {
-      where.push('month = ?');
-      args.push(month);
-    }
-    if (filter === 'pending') where.push('auto = 1');
-    const { results } = await c.env.DB.prepare(
+export const queryExpenses = async (
+  db: D1,
+  o: { month: string | null; pending: boolean; after: number; limit: number },
+): Promise<{ items: Expense[]; next: number | null }> => {
+  const where = ['rowid > ?'];
+  const args: unknown[] = [o.after];
+  if (o.month) {
+    where.push('month = ?');
+    args.push(o.month);
+  }
+  if (o.pending) where.push('auto = 1');
+  const { results } = await db
+    .prepare(
       `SELECT rowid AS _rowid, ${EXPENSE_COLS} FROM expenses WHERE ${where.join(' AND ')} ORDER BY rowid LIMIT ?`,
     )
-      .bind(...args, page.limit)
-      .all<ExpenseRow & { _rowid: number }>();
-    const next = results.length === page.limit ? (results[results.length - 1] as { _rowid: number })._rowid : null;
-    return c.json({ ok: true, items: results.map(toExpense), next });
-  });
+    .bind(...args, o.limit)
+    .all<ExpenseRow & { _rowid: number }>();
+  const next = results.length === o.limit ? (results[results.length - 1] as { _rowid: number })._rowid : null;
+  return { items: results.map(toExpense), next };
+};
 
-  app.get('/api/categories', async (c) => {
-    const { results } = await c.env.DB.prepare('SELECT name, sort, builtin FROM categories ORDER BY sort, name').all<{
-      name: string;
-      sort: number;
-      builtin: number;
-    }>();
-    return c.json({ ok: true, items: results.map((r) => ({ name: r.name, sort: r.sort, builtin: r.builtin === 1 })) });
-  });
+export const listCategories = async (db: D1) => {
+  const { results } = await db
+    .prepare('SELECT name, sort, builtin FROM categories ORDER BY sort, name')
+    .all<{ name: string; sort: number; builtin: number }>();
+  return results.map((r) => ({ name: r.name, sort: r.sort, builtin: r.builtin === 1 }));
+};
 
-  app.get('/api/rules', async (c) => {
-    const { results } = await c.env.DB.prepare(
-      'SELECT key, category, need, note, tag, skip, rev FROM expense_rules ORDER BY key',
-    ).all<{
+export const listRules = async (db: D1) => {
+  const { results } = await db
+    .prepare('SELECT key, category, need, note, tag, skip, rev FROM expense_rules ORDER BY key')
+    .all<{
       key: string;
       category: string | null;
       need: string | null;
@@ -48,8 +46,23 @@ export const expenseRoutes = (app: Hono<AppEnv>): void => {
       skip: number;
       rev: number;
     }>();
-    return c.json({ ok: true, items: results.map((r) => ({ ...r, skip: r.skip === 1 })) });
+  return results.map((r) => ({ ...r, skip: r.skip === 1 }));
+};
+
+export const expenseRoutes = (app: Hono<AppEnv>): void => {
+  app.get('/api/expenses', async (c) => {
+    const month = monthParam(c);
+    const page = pageParams(c);
+    const filter = c.req.query('filter');
+    if (month === null || !page || (filter !== undefined && filter !== 'pending'))
+      return c.json(err('validation', 'invalid query'), 400);
+    const r = await queryExpenses(c.env.DB, { month: month ?? null, pending: filter === 'pending', ...page });
+    return c.json({ ok: true, ...r });
   });
+
+  app.get('/api/categories', async (c) => c.json({ ok: true, items: await listCategories(c.env.DB) }));
+
+  app.get('/api/rules', async (c) => c.json({ ok: true, items: await listRules(c.env.DB) }));
 
   app.get('/api/income', async (c) => {
     const month = monthParam(c);
