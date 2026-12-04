@@ -5,7 +5,7 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "argos"
-database_id = "TROCAR-PELO-ID-DO-wrangler-d1-create"
+database_id = "054b7a58-61c5-4326-9819-808390164735"
 migrations_dir = "../db/migrations"
 
 # Ensaio: wrangler deploy --env ensaio
@@ -15,5 +15,5 @@ name = "argos-api-ensaio"
 [[env.ensaio.d1_databases]]
 binding = "DB"
 database_name = "argos-ensaio"
-database_id = "TROCAR-PELO-ID-DO-wrangler-d1-create-ensaio"
+database_id = "ed820224-00a7-454d-8c12-9b90f4581a5e"
 migrations_dir = "../db/migrations"
