@@ -1,4 +1,15 @@
-import { applyDecisions, canonicalCategory, type Decision, type Expense, isMonth } from '@argos/core/money';
+import {
+  applyDecisions,
+  applyLabels,
+  canonicalCategory,
+  type Decision,
+  descKey,
+  type Expense,
+  type ExpenseRule,
+  expenseRecord,
+  isMonth,
+  merchantGroups,
+} from '@argos/core/money';
 import { z } from 'zod';
 import { listBankMonths, loadBankMonth, validateMonth } from './bank.js';
 import type { D1 } from './d1.js';
@@ -28,17 +39,19 @@ export type Tool<S extends z.ZodType = z.ZodType> = {
 
 const MAX_UPDATES = 300;
 
-const allPending = async (db: D1): Promise<Expense[]> => {
+const loadExpenses = async (db: D1, pending: boolean, month: string | null = null): Promise<Expense[]> => {
   const out: Expense[] = [];
   let after = 0;
-  for (let i = 0; i < 20; i++) {
-    const r = await queryExpenses(db, { month: null, pending: true, after, limit: 200 });
+  for (let i = 0; i < 100; i++) {
+    const r = await queryExpenses(db, { month, pending, after, limit: 200 });
     out.push(...r.items);
     if (r.next === null) break;
     after = r.next;
   }
   return out;
 };
+
+const allPending = (db: D1): Promise<Expense[]> => loadExpenses(db, true);
 
 const need = z.enum(['essential', 'flexible', '']);
 const month = z.string().refine(isMonth, 'use AAAA-MM');
@@ -252,6 +265,129 @@ const BASE_TOOLS: Tool[] = [
         a.member,
       );
       return { members, exams, measures };
+    },
+  }),
+  tool({
+    name: 'expenses_groups',
+    description:
+      'Gastos agrupados por comerciante (chave, quantidade, total, categoria, tipo, rótulo, exemplo), maiores primeiro. month filtra por AAAA-MM; pending:true só os pendentes; merge:true junta chaves parecidas.',
+    schema: z.object({
+      month: month.optional(),
+      pending: z.boolean().default(false),
+      merge: z.boolean().default(false),
+      limit: z.number().int().min(1).max(500).default(200),
+    }),
+    readOnly: true,
+    run: async (a, { db }) => {
+      const items = await loadExpenses(db, a.pending, a.month ?? null);
+      const groups = merchantGroups(items, a.pending, { merge: a.merge });
+      return { total: groups.length, expenses: items.length, groups: groups.slice(0, a.limit) };
+    },
+  }),
+  tool({
+    name: 'expenses_label',
+    description:
+      'Rotula gastos já gravados, por comerciante (key) ou por lançamento (id); label vazio remove. Não muda categoria, tipo nem revisão. Por padrão só simula (apply:false); apply:true grava (só em modo live).',
+    schema: z.object({
+      labels: z
+        .array(
+          z
+            .object({ key: z.string().min(1).optional(), id: z.string().min(1).optional(), label: z.string().max(60) })
+            .refine((l) => !!l.key !== !!l.id, 'informe key ou id'),
+        )
+        .min(1)
+        .max(100),
+      apply: z.boolean().default(false),
+    }),
+    readOnly: false,
+    run: async (a, { db, now, deviceId }) => {
+      const [items, rules] = await Promise.all([loadExpenses(db, false), listRules(db)]);
+      const ruleMap = new Map<string, ExpenseRule>(
+        rules.map((r) => [
+          r.key,
+          {
+            id: r.key,
+            ...(r.category ? { category: r.category } : {}),
+            need: (r.need ?? '') as '' | 'essential' | 'flexible',
+            ...(r.note ? { label: r.note } : {}),
+            ...(r.tag ? { tag: r.tag } : {}),
+            skip: r.skip,
+          },
+        ]),
+      );
+      const out = applyLabels(
+        items,
+        a.labels.map((l) => ({ label: l.label, ...(l.key ? { key: l.key } : {}), ...(l.id ? { id: l.id } : {}) })),
+        ruleMap,
+      );
+      const plan = { applied: false, labeled: out.labeled, rules: out.rules.length, errors: out.errors };
+      if (!a.apply) return plan;
+      if (!(await isLive(db))) throw new Error('mirror_readonly: banco em modo espelho; nada foi gravado');
+      if (out.errors.length) throw new Error(`rótulos com erro, nada foi gravado: ${out.errors.join(' | ')}`);
+      if (out.updates.length > MAX_UPDATES)
+        throw new Error(`limit: ${out.updates.length} lançamentos; envie em lotes de até ${MAX_UPDATES}`);
+      if (out.updates.some((u) => !expenseRecord(u).ok))
+        throw new Error('validation: lançamento inválido; nada foi gravado');
+      const at = new Date(now()).toISOString();
+      const before = new Map(items.map((e) => [e.id, e]));
+      await db.batch([
+        ...out.updates.flatMap((e) => [
+          updateClassification(db, at, e),
+          audit(
+            db,
+            at,
+            deviceId,
+            'update',
+            'expense',
+            e.id,
+            { label: before.get(e.id)?.label ?? null },
+            { label: e.label ?? null },
+          ),
+        ]),
+        ...out.rules.map((r) => upsertRule(db, at, r)),
+      ]);
+      return { ...plan, applied: true };
+    },
+  }),
+  tool({
+    name: 'expenses_drop',
+    description:
+      'Apaga os gastos do extrato do banco com a chave dada entre dois meses (ex.: o pagamento único do cartão que foi detalhado). Destrutiva: confirm deve repetir a chave. Por padrão só simula (apply:false); apply:true apaga (só em modo live).',
+    schema: z.object({
+      key: z.string().min(1),
+      from: month,
+      to: month,
+      confirm: z.string().optional(),
+      apply: z.boolean().default(false),
+    }),
+    readOnly: false,
+    run: async (a, { db, now, deviceId }) => {
+      const hit = (await loadExpenses(db, false)).filter(
+        (x) =>
+          x.source === 'bank' &&
+          (x.key || descKey(x.note)) === a.key &&
+          x.date.slice(0, 7) >= a.from &&
+          x.date.slice(0, 7) <= a.to,
+      );
+      const plan = {
+        applied: false,
+        count: hit.length,
+        totalCents: hit.reduce((s, x) => s + x.amountCents, 0),
+        items: hit.slice(0, 50).map((x) => ({ id: x.id, date: x.date, amountCents: x.amountCents, note: x.note })),
+      };
+      if (!a.apply) return plan;
+      if (a.confirm !== a.key) throw new Error('confirm: repita a chave em confirm para apagar');
+      if (!(await isLive(db))) throw new Error('mirror_readonly: banco em modo espelho; nada foi gravado');
+      if (hit.length > MAX_UPDATES)
+        throw new Error(`limit: ${hit.length} lançamentos; estreite o intervalo (máx. ${MAX_UPDATES})`);
+      const at = new Date(now()).toISOString();
+      await db.batch(
+        hit.flatMap((x) => [
+          db.prepare('DELETE FROM expenses WHERE id = ?').bind(x.id),
+          audit(db, at, deviceId, 'delete', 'expense', x.id, x, null),
+        ]),
+      );
+      return { ...plan, applied: true };
     },
   }),
   tool({
