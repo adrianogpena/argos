@@ -13,3 +13,7 @@ vault/.wrangler/
 pendentes/
 
 .claude/settings.local.json
+
+node_modules/
+dist/
+coverage/
