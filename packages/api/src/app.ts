@@ -3,6 +3,7 @@ import { authenticate, newToken, requireScope, sameOrigin, sha256Hex } from './a
 import { bankRoutes } from './bank.js';
 import { deviceRoutes } from './devices.js';
 import { err } from './errors.js';
+import { expenseWriteRoutes } from './expense-writes.js';
 import { expenseRoutes } from './expenses.js';
 import { mcpRoutes } from './mcp.js';
 import { applyBatch, batchSchema, MirrorError } from './mirror.js';
@@ -69,6 +70,7 @@ export const createApp = (now: Clock = Date.now) => {
 
   systemRoutes(app);
   expenseRoutes(app);
+  expenseWriteRoutes(app, now);
   bankRoutes(app);
   reportRoutes(app, now);
   mcpRoutes(app, now);
