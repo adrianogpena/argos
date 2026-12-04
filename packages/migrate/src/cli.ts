@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { MirrorEntry, V1Record } from './engine.js';
+import { fieldsMarkdown, runFields } from './fields.js';
 import { parityMarkdown, runParity, runSync, type V2Client } from './run.js';
 import { runSums, sumsMarkdown, type V2Reader } from './sums.js';
 import type { Batch } from './sync.js';
@@ -49,8 +50,8 @@ const call = async (url: string, token: string, method: string, path: string, bo
 
 const main = async (): Promise<void> => {
   const [cmd, ...flags] = process.argv.slice(2);
-  if (cmd !== 'sync' && cmd !== 'parity' && cmd !== 'sums') {
-    console.error('uso: argos-migrate sync [--apply] [--only=colecao,colecao] | parity | sums');
+  if (cmd !== 'sync' && cmd !== 'parity' && cmd !== 'sums' && cmd !== 'fields') {
+    console.error('uso: argos-migrate sync [--apply] [--only=colecao,colecao] | parity | sums | fields');
     process.exit(2);
   }
   const v1env = { ...readEnv(join(homedir(), '.argos-vault.env')), ...process.env };
@@ -87,7 +88,7 @@ const main = async (): Promise<void> => {
     console.log(JSON.stringify({ ...rep, mode: apply ? 'aplicado' : 'dry-run (use --apply para enviar)' }, null, 2));
     return;
   }
-  if (cmd === 'sums') {
+  if (cmd === 'sums' || cmd === 'fields') {
     const reader: V2Reader = {
       table: async (name) => {
         const rows: Record<string, unknown>[] = [];
@@ -109,10 +110,18 @@ const main = async (): Promise<void> => {
           }
         ).monthly,
     };
-    const rep = await runSums(data, reader);
     const date = new Date().toISOString().slice(0, 10);
     const dir = join(homedir(), '.argos', 'v2', 'parity');
     mkdirSync(dir, { recursive: true });
+    if (cmd === 'fields') {
+      const f = await runFields(data, reader);
+      const out = join(dir, `fields-${date}.md`);
+      writeFileSync(out, fieldsMarkdown(f, date));
+      console.log(`${f.green ? 'VERDE' : 'NÃO VERDE'} (${f.mismatches.length} divergentes): ${out}`);
+      process.exitCode = f.green ? 0 : 1;
+      return;
+    }
+    const rep = await runSums(data, reader);
     const file = join(dir, `sums-${date}.md`);
     writeFileSync(file, sumsMarkdown(rep, date));
     console.log(
