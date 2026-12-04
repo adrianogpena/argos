@@ -51,6 +51,21 @@ describe('runSync / runParity', () => {
     expect(again.batches).toBe(0);
   });
 
+  it('only limits the batches sent and a later full sync completes the rest', async () => {
+    const { d, v2 } = setup();
+    const seen: string[] = [];
+    await runSync(data(), v2, {
+      apply: true,
+      only: ['$categories', 'expenses'],
+      onBatch: (b) => seen.push(b.collection),
+    });
+    expect(new Set(seen)).toEqual(new Set(['$categories', 'expenses']));
+    const rest = await runSync(data(), v2, { apply: true });
+    expect(rest.batches).toBeGreaterThan(0);
+    expect((await runSync(data(), v2, { apply: true })).batches).toBe(0);
+    expect((d.prepare('SELECT count(*) n FROM expenses').get() as { n: number }).n).toBeGreaterThan(0);
+  });
+
   it('refuses to apply over the daily write budget', async () => {
     const { v2 } = setup();
     const big = data();

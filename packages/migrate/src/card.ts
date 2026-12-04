@@ -33,6 +33,9 @@ export const cardStatements: Transform = (r, ctx: Ctx) => {
     'check',
     'status',
     'validatedAt',
+    'file',
+    'note',
+    'snapshot',
   ]);
   const row: Row = {
     stmt: String(r.stmt ?? r.id),
@@ -60,13 +63,16 @@ export const cardStatements: Transform = (r, ctx: Ctx) => {
     check_result: json(r.check),
     status: str(r.status),
     validated_at: str(r.validatedAt),
+    file: str(r.file),
+    note: str(r.note),
+    snapshot: json(r.snapshot),
     updated_at: iso(r.updatedAt) ?? EPOCH,
   };
   return [{ table: 'card_statements', row }];
 };
 
 export const cardLines: Transform = (r, ctx: Ctx) => {
-  ctx.unmapped(r, ['stmt', 'seq', 'date', 'valueDate', 'desc', 'amount', 'credit', 'kind', 'bankLineId']);
+  ctx.unmapped(r, ['stmt', 'seq', 'date', 'valueDate', 'desc', 'amount', 'credit', 'kind', 'bankLineId', 'bankDate']);
   let kind = String(r.kind ?? '');
   if (!KINDS.has(kind)) {
     ctx.add('invalid', `kind: ${kind}`);

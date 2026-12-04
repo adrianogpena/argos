@@ -47,7 +47,7 @@ export const bankLines: Transform = (r, ctx) => {
 };
 
 export const bankMonths: Transform = (r, ctx) => {
-  ctx.unmapped(r, ['status', 'validatedAt', 'note', 'snapshot']);
+  ctx.unmapped(r, ['status', 'validatedAt', 'note', 'snapshot', 'stmt', 'file']);
   const row: Row = {
     month: r.id,
     status: String(r.status ?? ''),

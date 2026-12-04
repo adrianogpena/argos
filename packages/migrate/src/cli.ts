@@ -49,7 +49,7 @@ const call = async (url: string, token: string, method: string, path: string, bo
 const main = async (): Promise<void> => {
   const [cmd, ...flags] = process.argv.slice(2);
   if (cmd !== 'sync' && cmd !== 'parity') {
-    console.error('uso: argos-migrate sync [--apply] | parity');
+    console.error('uso: argos-migrate sync [--apply] [--only=colecao,colecao] | parity');
     process.exit(2);
   }
   const v1env = { ...readEnv(join(homedir(), '.argos-vault.env')), ...process.env };
@@ -76,8 +76,11 @@ const main = async (): Promise<void> => {
 
   if (cmd === 'sync') {
     const apply = flags.includes('--apply');
+    const onlyFlag = flags.find((f) => f.startsWith('--only='));
+    const only = onlyFlag ? onlyFlag.slice(7).split(',').filter(Boolean) : undefined;
     const rep = await runSync(data, v2, {
       apply,
+      only,
       onBatch: (b, i, n) => console.error(`lote ${i}/${n}: ${b.collection} (+${b.upsert.length} -${b.remove.length})`),
     });
     console.log(JSON.stringify({ ...rep, mode: apply ? 'aplicado' : 'dry-run (use --apply para enviar)' }, null, 2));

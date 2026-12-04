@@ -47,10 +47,12 @@ const mirrorOf = async (v2: V2Client, collections: Iterable<string>): Promise<Re
 export const runSync = async (
   data: Record<string, readonly V1Record[]>,
   v2: V2Client,
-  opts: { apply: boolean; onBatch?: (b: Batch, i: number, n: number) => void },
+  opts: { apply: boolean; only?: readonly string[] | undefined; onBatch?: (b: Batch, i: number, n: number) => void },
 ): Promise<SyncReport> => {
   const built = buildSync(data);
-  const { batches, summary } = planBatches(built, await mirrorOf(v2, built.items.keys()));
+  const planned = planBatches(built, await mirrorOf(v2, built.items.keys()));
+  const { summary } = planned;
+  const batches = opts.only ? planned.batches.filter((b) => opts.only?.includes(b.collection)) : planned.batches;
   const rows = batches.reduce((n, b) => n + b.upsert.reduce((m, it) => m + it.rows.length, 0) + b.remove.length, 0);
   const estimatedWrites = estimateWrites(rows, 2);
   if (opts.apply && estimatedWrites > MAX_DAILY_WRITES)
