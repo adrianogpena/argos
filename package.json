@@ -9,8 +9,8 @@
   },
   "scripts": {
     "phone": "node tools/phone.mjs",
-    "typecheck": "tsc -b packages/core",
-    "test": "vitest run --project core",
+    "typecheck": "tsc -b packages/core && tsc -p packages/db && tsc -p packages/migrate",
+    "test": "vitest run --project core --project db --project migrate",
     "lint": "biome check packages scripts",
     "parity": "vitest run --project parity"
   },
