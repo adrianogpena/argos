@@ -26,6 +26,7 @@ import {
 import { all, receiptsCompare, receiptsReport } from './modules.js';
 import { loadStatus } from './system.js';
 import { MONEY_TOOLS } from './tools-card.js';
+import { FATURA_TOOLS } from './tools-fatura.js';
 import { audit, classification, ensureCategory, isLive, updateClassification, upsertRule } from './write.js';
 
 export type ToolCtx = { db: D1; now: () => number; deviceId: string };
@@ -471,4 +472,4 @@ export const IMPORT_TOOLS: Tool[] = [
   ),
 ];
 
-export const TOOLS: Tool[] = [...BASE_TOOLS, ...IMPORT_TOOLS, ...MONEY_TOOLS];
+export const TOOLS: Tool[] = [...BASE_TOOLS, ...IMPORT_TOOLS, ...MONEY_TOOLS, ...FATURA_TOOLS];

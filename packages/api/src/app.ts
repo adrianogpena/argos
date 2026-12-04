@@ -6,6 +6,7 @@ import { deviceRoutes } from './devices.js';
 import { err } from './errors.js';
 import { expenseWriteRoutes } from './expense-writes.js';
 import { expenseRoutes } from './expenses.js';
+import { faturaWriteRoutes } from './fatura-writes.js';
 import { importRoutes } from './import.js';
 import { mcpRoutes } from './mcp.js';
 import { applyBatch, batchSchema, MirrorError } from './mirror.js';
@@ -78,6 +79,7 @@ export const createApp = (now: Clock = Date.now) => {
   importRoutes(app, now);
   reportRoutes(app, now);
   moduleRoutes(app);
+  faturaWriteRoutes(app, now);
   crudRoutes(app, now);
   mcpRoutes(app, now);
   deviceRoutes(app, now);
