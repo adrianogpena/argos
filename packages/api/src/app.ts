@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { authenticate, newToken, requireScope, sameOrigin, sha256Hex } from './auth.js';
 import { bankRoutes } from './bank.js';
+import { crudRoutes } from './crud.js';
 import { deviceRoutes } from './devices.js';
 import { err } from './errors.js';
 import { expenseWriteRoutes } from './expense-writes.js';
@@ -73,10 +74,11 @@ export const createApp = (now: Clock = Date.now) => {
   systemRoutes(app);
   expenseRoutes(app);
   expenseWriteRoutes(app, now);
-  bankRoutes(app);
+  bankRoutes(app, now);
   importRoutes(app, now);
   reportRoutes(app, now);
   moduleRoutes(app);
+  crudRoutes(app, now);
   mcpRoutes(app, now);
   deviceRoutes(app, now);
 

@@ -145,3 +145,86 @@ describe('gravação de gastos', () => {
     });
   });
 });
+
+describe('confirmar, aplicar regra, renda e validar mês', () => {
+  const body = (b: unknown) => b;
+
+  it('confirm do gasto exige rev e tira de revisão', async () => {
+    const h = harness();
+    seed(h);
+    live(h);
+    const { token } = await h.addDevice('app');
+    expect((await h.req('/api/expenses/e1/confirm', { method: 'POST', token, body: body({ rev: 9 }) })).status).toBe(
+      409,
+    );
+    expect((await h.req('/api/expenses/e1/confirm', { method: 'POST', token, body: body({ rev: 1 }) })).status).toBe(
+      200,
+    );
+    expect(row(h)).toMatchObject({ auto: 0, motivo: null, rev: 2 });
+  });
+
+  it('apply-rule: dryRun padrão não grava; dryRun false grava a regra e os parecidos', async () => {
+    const h = harness();
+    seed(h);
+    live(h);
+    const { token } = await h.addDevice('app');
+    const decisions = [{ key: 'loja a', category: 'Mercado', need: 'essential', confirm: true }];
+    const dry = await h.req('/api/expenses/apply-rule', { method: 'POST', token, body: { decisions } });
+    expect(await dry.json()).toMatchObject({ ok: true, applied: false });
+    expect(row(h)).toMatchObject({ auto: 1 });
+    const r = await h.req('/api/expenses/apply-rule', { method: 'POST', token, body: { decisions, dryRun: false } });
+    expect(await r.json()).toMatchObject({ ok: true, applied: true });
+    expect(row(h)).toMatchObject({ auto: 0, need: 'essential' });
+    expect(h.d.prepare("SELECT category FROM expense_rules WHERE key = 'loja a'").get()).toEqual({
+      category: 'Mercado',
+    });
+  });
+
+  it('apply-rule em modo espelho: simula, mas gravar dá 409', async () => {
+    const h = harness();
+    seed(h);
+    const { token } = await h.addDevice('app');
+    const decisions = [{ key: 'loja a', category: 'Mercado', confirm: true }];
+    expect((await h.req('/api/expenses/apply-rule', { method: 'POST', token, body: { decisions } })).status).toBe(200);
+    expect(
+      (await h.req('/api/expenses/apply-rule', { method: 'POST', token, body: { decisions, dryRun: false } })).status,
+    ).toBe(409);
+  });
+
+  it('renda: PATCH com rev altera tipo e skip', async () => {
+    const h = harness();
+    live(h);
+    h.d
+      .prepare(
+        "INSERT INTO income (id, date, amount_cents, kind, rev, updated_at) VALUES ('i1', '2026-12-01', 5000, 'other', 1, 'x')",
+      )
+      .run();
+    const { token } = await h.addDevice('app');
+    expect((await h.req('/api/income/i1', { method: 'PATCH', token, body: { rev: 2, skip: true } })).status).toBe(409);
+    expect(
+      (await h.req('/api/income/i1', { method: 'PATCH', token, body: { rev: 1, kind: 'refund', skip: true } })).status,
+    ).toBe(200);
+    expect(h.d.prepare('SELECT kind, skip, rev FROM income').get()).toEqual({ kind: 'refund', skip: 1, rev: 2 });
+  });
+
+  it('validar mês: grava snapshot, recusa saldo que não fecha, desfaz', async () => {
+    const h = harness();
+    live(h);
+    const ins = h.d.prepare(
+      "INSERT INTO bank_lines (id, account, date, description, amount_cents, balance_cents, seq, stmt, imported_at) VALUES (?, 'SIMPLES', '2026-11-05', 'X', ?, ?, ?, '2026-11', 'x')",
+    );
+    ins.run('b1', -1000, 9000, 1);
+    const { token } = await h.addDevice('app');
+    const v = await h.req('/api/bank/months/2026-11/validate', { method: 'POST', token, body: { note: 'ok' } });
+    expect(await v.json()).toMatchObject({ ok: true, status: 'validado', rev: 1 });
+    expect(h.d.prepare('SELECT status, note FROM bank_months').get()).toEqual({ status: 'validado', note: 'ok' });
+    expect((await h.req('/api/bank/months/2026-11/validate', { method: 'POST', token, body: { rev: 7 } })).status).toBe(
+      409,
+    );
+    const u = await h.req('/api/bank/months/2026-11/validate', { method: 'POST', token, body: { undo: true } });
+    expect(await u.json()).toMatchObject({ status: 'pendente' });
+    expect((await h.req('/api/bank/months/2099-01/validate', { method: 'POST', token, body: {} })).status).toBe(404);
+    ins.run('b2', -500, 1, 2);
+    expect((await h.req('/api/bank/months/2026-11/validate', { method: 'POST', token, body: {} })).status).toBe(400);
+  });
+});

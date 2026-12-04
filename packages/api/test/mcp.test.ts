@@ -84,6 +84,7 @@ describe('/mcp: protocolo e acesso', () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       'bank_import_lines',
       'bank_month_report',
+      'bank_month_validate',
       'bank_months',
       'expenses_confirm',
       'expenses_import',
@@ -99,7 +100,14 @@ describe('/mcp: protocolo e acesso', () => {
         .filter((t) => !t.annotations.readOnlyHint)
         .map((t) => t.name)
         .sort(),
-    ).toEqual(['bank_import_lines', 'expenses_confirm', 'expenses_import', 'rule_set', 'tolls_import']);
+    ).toEqual([
+      'bank_import_lines',
+      'bank_month_validate',
+      'expenses_confirm',
+      'expenses_import',
+      'rule_set',
+      'tolls_import',
+    ]);
   });
 
   it('aceita lote de mensagens', async () => {

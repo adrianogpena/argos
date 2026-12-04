@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requireScope } from './auth.js';
 import { err } from './errors.js';
 import { EXPENSE_COLS, type ExpenseRow, toExpense } from './rows.js';
+import { confirmDecisions, decisionsSchema } from './tools.js';
 import type { AppEnv, Clock } from './types.js';
 import { audit, classification, ensureCategory, requireLive, upsertRule } from './write.js';
 
@@ -53,6 +54,7 @@ export const expenseWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
   app.use('/api/expenses/:id', async (c, next) =>
     c.req.method === 'GET' ? next() : requireScope(...WRITERS)(c, next),
   );
+  app.use('/api/expenses/apply-rule', async (c, next) => requireScope(...WRITERS)(c, next));
   app.use('/api/rules/:key', async (c, next) => requireScope(...WRITERS)(c, next));
 
   app.post('/api/expenses', requireLive, async (c) => {
@@ -117,6 +119,92 @@ export const expenseWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
         id,
         { ...classification(before), date: before.date, amountCents: before.amountCents },
         { ...classification(e), date: e.date, amountCents: e.amountCents },
+      ),
+    ]);
+    return c.json({ ok: true, id, rev: row.rev + 1 });
+  });
+
+  app.post('/api/expenses/apply-rule', async (c) => {
+    const p = z.object({ decisions: decisionsSchema, dryRun: z.boolean().default(true) }).safeParse(await body(c));
+    if (!p.success) return c.json(err('validation', 'invalid decisions'), 400);
+    try {
+      const r = await confirmDecisions(
+        { db: c.env.DB, now, deviceId: c.get('deviceId') },
+        p.data.decisions,
+        !p.data.dryRun,
+      );
+      return c.json({ ok: true, ...r });
+    } catch (e) {
+      const m = e instanceof Error ? e.message : 'failed';
+      const code = m.split(':')[0] ?? 'failed';
+      if (code === 'mirror_readonly') return c.json(err(code, m), 409);
+      if (code === 'limit') return c.json(err(code, m), 413);
+      return c.json(err('validation', m), 400);
+    }
+  });
+
+  app.post('/api/expenses/:id/confirm', requireLive, async (c) => {
+    const p = z.object({ rev: z.number().int().min(1) }).safeParse(await body(c));
+    if (!p.success) return c.json(err('validation', 'rev required'), 400);
+    const db = c.env.DB;
+    const id = c.req.param('id');
+    const row = await db.prepare(ROW).bind(id).first<ExpenseRow & { rev: number }>();
+    if (!row) return c.json(err('not_found', 'expense not found'), 404);
+    if (row.rev !== p.data.rev) return c.json({ ...err('rev', 'expense changed; reload'), current: row.rev }, 409);
+    const before = toExpense(row);
+    if (!before.category || before.category === UNCAT)
+      return c.json(err('validation', 'classify the expense before confirming'), 400);
+    const at = new Date(now()).toISOString();
+    await db.batch([
+      db
+        .prepare('UPDATE expenses SET auto = 0, motivo = NULL, rev = rev + 1, updated_at = ? WHERE id = ?')
+        .bind(at, id),
+      audit(db, at, c.get('deviceId'), 'update', 'expense', id, classification(before), {
+        ...classification(before),
+        auto: false,
+        motivo: null,
+      }),
+    ]);
+    return c.json({ ok: true, id, rev: row.rev + 1 });
+  });
+
+  app.patch('/api/income/:id', requireScope(...WRITERS), requireLive, async (c) => {
+    const p = z
+      .object({
+        rev: z.number().int().min(1),
+        kind: z.enum(['salary', 'coverflex', 'transfer', 'refund', 'tax', 'interest', 'other']).optional(),
+        note: z.string().max(120).optional(),
+        skip: z.boolean().optional(),
+      })
+      .safeParse(await body(c));
+    if (!p.success) return c.json(err('validation', 'invalid income patch'), 400);
+    const db = c.env.DB;
+    const id = c.req.param('id');
+    const row = await db
+      .prepare('SELECT kind, note, skip, rev FROM income WHERE id = ?')
+      .bind(id)
+      .first<{ kind: string; note: string | null; skip: number; rev: number }>();
+    if (!row) return c.json(err('not_found', 'income not found'), 404);
+    if (row.rev !== p.data.rev) return c.json({ ...err('rev', 'income changed; reload'), current: row.rev }, 409);
+    const next = {
+      kind: p.data.kind ?? row.kind,
+      note: p.data.note ?? row.note,
+      skip: p.data.skip ?? row.skip === 1,
+    };
+    const at = new Date(now()).toISOString();
+    await db.batch([
+      db
+        .prepare('UPDATE income SET kind = ?, note = ?, skip = ?, rev = rev + 1, updated_at = ? WHERE id = ?')
+        .bind(next.kind, next.note, next.skip ? 1 : 0, at, id),
+      audit(
+        db,
+        at,
+        c.get('deviceId'),
+        'update',
+        'income',
+        id,
+        { kind: row.kind, note: row.note, skip: row.skip === 1 },
+        next,
       ),
     ]);
     return c.json({ ok: true, id, rev: row.rev + 1 });

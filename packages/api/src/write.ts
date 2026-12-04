@@ -17,7 +17,7 @@ export const audit = (
   db: D1,
   at: string,
   deviceId: string | null,
-  action: 'insert' | 'update' | 'delete' | 'import',
+  action: 'insert' | 'update' | 'delete' | 'import' | 'validate',
   entity: string,
   entityId: string,
   before: unknown,

@@ -1,6 +1,6 @@
 import { applyDecisions, canonicalCategory, type Decision, type Expense, isMonth } from '@argos/core/money';
 import { z } from 'zod';
-import { listBankMonths, loadBankMonth } from './bank.js';
+import { listBankMonths, loadBankMonth, validateMonth } from './bank.js';
 import type { D1 } from './d1.js';
 import { listCategories, listRules, queryExpenses } from './expenses.js';
 import {
@@ -42,6 +42,72 @@ const allPending = async (db: D1): Promise<Expense[]> => {
 const need = z.enum(['essential', 'flexible', '']);
 const month = z.string().refine(isMonth, 'use AAAA-MM');
 const tool = <S extends z.ZodType>(t: Tool<S>): Tool => t as unknown as Tool;
+
+export const decisionsSchema = z
+  .array(
+    z.object({
+      key: z.string().min(1),
+      keys: z.array(z.string()).optional(),
+      category: z.string().min(1),
+      need: need.optional(),
+      label: z.string().optional(),
+      confirm: z.boolean(),
+      motivo: z.string().optional(),
+    }),
+  )
+  .min(1)
+  .max(100);
+
+export const confirmDecisions = async (
+  { db, now, deviceId }: ToolCtx,
+  decisions: z.infer<typeof decisionsSchema>,
+  apply: boolean,
+) => {
+  const pending = await allPending(db);
+  const cats = (await listCategories(db)).map((c) => c.name);
+  const r = applyDecisions(
+    pending,
+    decisions.map((d) => Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined)) as Decision),
+    (c) => canonicalCategory(c, cats),
+  );
+  const plan = {
+    confirmed: r.confirmed,
+    doubtful: r.doubtful,
+    byMotivo: r.byMotivo,
+    errors: r.errors,
+    warnings: r.warnings,
+    updates: r.updates.length,
+    rules: r.rules.length,
+  };
+  if (!apply) return { applied: false, ...plan };
+  if (!(await isLive(db))) throw new Error('mirror_readonly: banco em modo espelho; nada foi gravado');
+  if (r.errors.length) throw new Error(`decisões com erro, nada foi gravado: ${r.errors.join(' | ')}`);
+  if (r.updates.length > MAX_UPDATES)
+    throw new Error(`limit: ${r.updates.length} lançamentos; envie em lotes de até ${MAX_UPDATES}`);
+  const at = new Date(now()).toISOString();
+  const before = new Map(pending.map((e) => [e.id, e]));
+  const cs = [
+    ...new Set([...r.updates.map((e) => e.category), ...r.rules.map((x) => x.category ?? '')].filter(Boolean)),
+  ];
+  await db.batch([
+    ...cs.map((c) => ensureCategory(db, c)),
+    ...r.updates.flatMap((e) => [
+      updateClassification(db, at, e),
+      audit(
+        db,
+        at,
+        deviceId,
+        'update',
+        'expense',
+        e.id,
+        before.get(e.id) ? classification(before.get(e.id) as Expense) : null,
+        classification(e),
+      ),
+    ]),
+    ...r.rules.map((x) => upsertRule(db, at, x)),
+  ]);
+  return { applied: true, ...plan };
+};
 
 const BASE_TOOLS: Tool[] = [
   tool({
@@ -120,73 +186,47 @@ const BASE_TOOLS: Tool[] = [
     },
   }),
   tool({
-    name: 'expenses_confirm',
+    name: 'bank_month_validate',
     description:
-      'Aplica decisões sobre gastos pendentes (confirm:true vira regra; confirm:false mantém em revisão com motivo). Por padrão só simula (apply:false) e devolve o plano; apply:true grava (só em modo live).',
+      'Valida um mês do extrato (guarda o relatório de conferência como snapshot) ou, com undo:true, volta a pendente. Por padrão só simula (apply:false); apply:true grava (só em modo live). Recusa se alguma conta não fecha o saldo.',
     schema: z.object({
-      decisions: z
-        .array(
-          z.object({
-            key: z.string().min(1),
-            keys: z.array(z.string()).optional(),
-            category: z.string().min(1),
-            need: need.optional(),
-            label: z.string().optional(),
-            confirm: z.boolean(),
-            motivo: z.string().optional(),
-          }),
-        )
-        .min(1)
-        .max(100),
+      month,
+      note: z.string().max(300).optional(),
+      undo: z.boolean().optional(),
       apply: z.boolean().default(false),
     }),
     readOnly: false,
     run: async (a, { db, now, deviceId }) => {
-      const pending = await allPending(db);
-      const cats = (await listCategories(db)).map((c) => c.name);
-      const r = applyDecisions(
-        pending,
-        a.decisions.map((d) => Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined)) as Decision),
-        (c) => canonicalCategory(c, cats),
-      );
+      const r = await loadBankMonth(db, a.month);
+      if (!r) throw new Error(`not_found: mês ${a.month} sem linhas`);
+      const unbalanced = r.report.accounts.filter((x) => !x.balanced).map((x) => x.account);
       const plan = {
-        confirmed: r.confirmed,
-        doubtful: r.doubtful,
-        byMotivo: r.byMotivo,
-        errors: r.errors,
-        warnings: r.warnings,
-        updates: r.updates.length,
-        rules: r.rules.length,
+        applied: false,
+        from: r.state.status,
+        to: a.undo ? 'pendente' : 'validado',
+        unbalanced,
+        pendingReview: r.report.pendingReview,
       };
-      if (!a.apply) return { applied: false, ...plan };
+      if (!a.apply) return plan;
       if (!(await isLive(db))) throw new Error('mirror_readonly: banco em modo espelho; nada foi gravado');
-      if (r.errors.length) throw new Error(`decisões com erro, nada foi gravado: ${r.errors.join(' | ')}`);
-      if (r.updates.length > MAX_UPDATES)
-        throw new Error(`limit: ${r.updates.length} lançamentos; envie em lotes de até ${MAX_UPDATES}`);
-      const at = new Date(now()).toISOString();
-      const before = new Map(pending.map((e) => [e.id, e]));
-      const cs = [
-        ...new Set([...r.updates.map((e) => e.category), ...r.rules.map((x) => x.category ?? '')].filter(Boolean)),
-      ];
-      await db.batch([
-        ...cs.map((c) => ensureCategory(db, c)),
-        ...r.updates.flatMap((e) => [
-          updateClassification(db, at, e),
-          audit(
-            db,
-            at,
-            deviceId,
-            'update',
-            'expense',
-            e.id,
-            before.get(e.id) ? classification(before.get(e.id) as Expense) : null,
-            classification(e),
-          ),
-        ]),
-        ...r.rules.map((x) => upsertRule(db, at, x)),
-      ]);
-      return { applied: true, ...plan };
+      const out = await validateMonth(db, new Date(now()).toISOString(), deviceId, a.month, {
+        note: a.note,
+        undo: a.undo,
+      });
+      if (!out.ok) throw new Error(`${out.code}: ${out.message}`);
+      return { ...plan, applied: true, rev: out.rev };
     },
+  }),
+  tool({
+    name: 'expenses_confirm',
+    description:
+      'Aplica decisões sobre gastos pendentes (confirm:true vira regra; confirm:false mantém em revisão com motivo). Por padrão só simula (apply:false) e devolve o plano; apply:true grava (só em modo live).',
+    schema: z.object({
+      decisions: decisionsSchema,
+      apply: z.boolean().default(false),
+    }),
+    readOnly: false,
+    run: (a, ctx) => confirmDecisions(ctx, a.decisions, a.apply),
   }),
   tool({
     name: 'rule_set',
