@@ -1,8 +1,11 @@
 import { Hono } from 'hono';
 import { authenticate, newToken, requireScope, sameOrigin, sha256Hex } from './auth.js';
+import { bankRoutes } from './bank.js';
 import { deviceRoutes } from './devices.js';
 import { err } from './errors.js';
+import { expenseRoutes } from './expenses.js';
 import { applyBatch, batchSchema, MirrorError } from './mirror.js';
+import { reportRoutes } from './reports.js';
 import { systemRoutes } from './system.js';
 import type { AppEnv, Clock } from './types.js';
 
@@ -64,6 +67,9 @@ export const createApp = (now: Clock = Date.now) => {
   });
 
   systemRoutes(app);
+  expenseRoutes(app);
+  bankRoutes(app);
+  reportRoutes(app, now);
   deviceRoutes(app, now);
 
   return app;
