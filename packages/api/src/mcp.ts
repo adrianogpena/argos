@@ -1,7 +1,7 @@
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { authenticate, requireScope, sameOrigin } from './auth.js';
-import { TOOLS } from './tools.js';
+import { TOOLS, type ToolCtx } from './tools.js';
 import type { AppEnv, Clock } from './types.js';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -20,13 +20,18 @@ const text = (t: string, isError = false) => ({
 
 const listing = TOOLS.map((t) => {
   const { $schema: _s, ...inputSchema } = z.toJSONSchema(t.schema) as Record<string, unknown>;
-  return { name: t.name, description: t.description, inputSchema, annotations: { readOnlyHint: t.readOnly } };
+  return {
+    name: t.name,
+    description: t.description,
+    inputSchema,
+    annotations: { readOnlyHint: t.readOnly, ...(t.readOnly ? {} : { destructiveHint: false }) },
+  };
 });
 
 const isMsg = (m: unknown): m is Msg =>
   !!m && typeof m === 'object' && (m as Msg).jsonrpc === '2.0' && typeof (m as Msg).method === 'string';
 
-const handle = async (m: Msg, db: AppEnv['Bindings']['DB']): Promise<unknown | null> => {
+const handle = async (m: Msg, ctx: ToolCtx): Promise<unknown | null> => {
   const hasId = m.id !== undefined && m.id !== null;
   if (!hasId) return null;
   const id = m.id as Id;
@@ -50,7 +55,7 @@ const handle = async (m: Msg, db: AppEnv['Bindings']['DB']): Promise<unknown | n
       if (!args.success)
         return rpcOk(id, text(`argumentos inválidos: ${args.error.issues.map((i) => i.message).join('; ')}`, true));
       try {
-        return rpcOk(id, text(JSON.stringify(await tool.run(args.data, { db }))));
+        return rpcOk(id, text(JSON.stringify(await tool.run(args.data, ctx))));
       } catch (e) {
         return rpcOk(id, text(e instanceof Error ? e.message : 'falhou', true));
       }
@@ -61,6 +66,8 @@ const handle = async (m: Msg, db: AppEnv['Bindings']['DB']): Promise<unknown | n
 };
 
 export const mcpRoutes = (app: Hono<AppEnv>, now: Clock): void => {
+  const ctx = (c: Context<AppEnv>): ToolCtx => ({ db: c.env.DB, now, deviceId: c.get('deviceId') });
+
   app.use('/mcp', sameOrigin, authenticate(now), requireScope('mcp', 'admin'));
 
   app.post('/mcp', async (c) => {
@@ -75,12 +82,12 @@ export const mcpRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     if (Array.isArray(body)) {
       if (!body.length || body.length > 20) return c.json(rpcError(null, -32600, 'invalid batch'), 400);
       const out = (
-        await Promise.all(body.map((m) => (isMsg(m) ? handle(m, c.env.DB) : rpcError(null, -32600, 'invalid request'))))
+        await Promise.all(body.map((m) => (isMsg(m) ? handle(m, ctx(c)) : rpcError(null, -32600, 'invalid request'))))
       ).filter((r) => r !== null);
       return out.length ? c.json(out) : c.body(null, 202);
     }
     if (!isMsg(body)) return c.json(rpcError(null, -32600, 'invalid request'), 400);
-    const res = await handle(body, c.env.DB);
+    const res = await handle(body, ctx(c));
     return res === null ? c.body(null, 202) : c.json(res);
   });
 

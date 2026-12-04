@@ -75,7 +75,7 @@ describe('/mcp: protocolo e acesso', () => {
     expect(bad.status).toBe(400);
   });
 
-  it('tools/list traz as ferramentas de leitura, todas readOnly, com esquema de entrada', async () => {
+  it('tools/list traz as ferramentas; só as de leitura são readOnly', async () => {
     const h = harness();
     const { token } = await h.addDevice('mcp');
     const { tools } = (await rpc(h, token, 'tools/list')).result as {
@@ -84,11 +84,19 @@ describe('/mcp: protocolo e acesso', () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       'bank_month_report',
       'bank_months',
+      'expenses_confirm',
       'expenses_review',
+      'rule_set',
       'rules_list',
       'status',
     ]);
-    expect(tools.every((t) => t.annotations.readOnlyHint && t.inputSchema.type === 'object')).toBe(true);
+    expect(tools.every((t) => t.inputSchema.type === 'object')).toBe(true);
+    expect(
+      tools
+        .filter((t) => !t.annotations.readOnlyHint)
+        .map((t) => t.name)
+        .sort(),
+    ).toEqual(['expenses_confirm', 'rule_set']);
   });
 
   it('aceita lote de mensagens', async () => {
@@ -156,5 +164,84 @@ describe('/mcp: ferramentas', () => {
     expect((await call(h, token, 'bank_month_report', { month: '2026-01' })).isError).toBe(true);
     expect((await call(h, token, 'expenses_review', { limit: 9999 })).isError).toBe(true);
     expect((await rpc(h, token, 'tools/call', { name: 'rm_rf' })).error?.code).toBe(-32602);
+  });
+});
+
+describe('/mcp: ferramentas de escrita', () => {
+  const decision = { decisions: [{ key: 'loja a', category: 'Mercado', need: 'essential', confirm: true }] };
+  const row = (h: H, id: string) =>
+    h.d.prepare('SELECT auto, motivo, need, rev FROM expenses WHERE id = ?').get(id) as Record<string, unknown>;
+
+  it('expenses_confirm sem apply só devolve o plano, mesmo em modo espelho', async () => {
+    const h = harness();
+    seed(h);
+    const { token } = await h.addDevice('mcp');
+    const r = (await call(h, token, 'expenses_confirm', decision)).data;
+    expect(r).toMatchObject({ applied: false, confirmed: 2, updates: 2, rules: 1, errors: [] });
+    expect(row(h, 'p1')).toMatchObject({ auto: 1, rev: 1 });
+    expect(h.d.prepare('SELECT count(*) AS n FROM expense_rules').get()).toEqual({ n: 0 });
+  });
+
+  it('apply em modo espelho recusa e não grava nada', async () => {
+    const h = harness();
+    seed(h);
+    const { token } = await h.addDevice('mcp');
+    const r = await call(h, token, 'expenses_confirm', { ...decision, apply: true });
+    expect(r.isError).toBe(true);
+    expect(r.data).toContain('mirror_readonly');
+    expect(row(h, 'p1')).toMatchObject({ auto: 1 });
+  });
+
+  it('apply em modo live confirma os lançamentos, grava a regra e a auditoria', async () => {
+    const h = harness();
+    seed(h);
+    h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
+    const { token } = await h.addDevice('mcp');
+    const r = await call(h, token, 'expenses_confirm', { ...decision, apply: true });
+    expect(r.data).toMatchObject({ applied: true, confirmed: 2 });
+    expect(row(h, 'p1')).toMatchObject({ auto: 0, motivo: null, need: 'essential', rev: 2 });
+    expect(row(h, 'p3')).toMatchObject({ auto: 1, rev: 1 });
+    expect(h.d.prepare("SELECT category, need, rev FROM expense_rules WHERE key = 'loja a'").get()).toEqual({
+      category: 'Mercado',
+      need: 'essential',
+      rev: 1,
+    });
+    expect(h.d.prepare("SELECT count(*) AS n FROM audit_log WHERE entity = 'expense'").get()).toEqual({ n: 2 });
+  });
+
+  it('decisão inválida bloqueia o lote inteiro', async () => {
+    const h = harness();
+    seed(h);
+    h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
+    const { token } = await h.addDevice('mcp');
+    const bad = {
+      decisions: [...decision.decisions, { key: 'nao-existe', category: 'Casa', confirm: true }],
+      apply: true,
+    };
+    const r = await call(h, token, 'expenses_confirm', bad);
+    expect(r.isError).toBe(true);
+    expect(row(h, 'p1')).toMatchObject({ auto: 1 });
+  });
+
+  it('rule_set simula, recusa em espelho e grava em live', async () => {
+    const h = harness();
+    seed(h);
+    const { token } = await h.addDevice('mcp');
+    const dry = (await call(h, token, 'rule_set', { key: 'loja a', category: 'Casa', tag: 'Luz' })).data;
+    expect(dry).toMatchObject({ applied: false, existed: false, after: { category: 'Casa', tag: 'Luz' } });
+    expect((await call(h, token, 'rule_set', { key: 'loja a', category: 'Casa', apply: true })).isError).toBe(true);
+    h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
+    expect((await call(h, token, 'rule_set', { key: 'loja a', category: 'Casa', apply: true })).data.applied).toBe(
+      true,
+    );
+    expect((await call(h, token, 'rule_set', { key: 'loja a', skip: true, apply: true })).data).toMatchObject({
+      existed: true,
+      before: { category: 'Casa' },
+    });
+    expect(h.d.prepare("SELECT category, skip, rev FROM expense_rules WHERE key = 'loja a'").get()).toEqual({
+      category: 'Casa',
+      skip: 1,
+      rev: 2,
+    });
   });
 });
