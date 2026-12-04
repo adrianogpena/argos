@@ -18,7 +18,7 @@ export type ImportResult = { ok: true; dryRun: boolean; applied: boolean } & Imp
 type Planned = ImportPlan & { stmts: Stmt[]; entity: string };
 
 const p = (db: D1, sql: string, ...v: unknown[]): Stmt => db.prepare(sql).bind(...v);
-const inChunks = async <T>(db: D1, sqlPrefix: string, ids: string[]): Promise<T[]> => {
+export const inChunks = async <T>(db: D1, sqlPrefix: string, ids: string[]): Promise<T[]> => {
   const out: T[] = [];
   for (let i = 0; i < ids.length; i += 90) {
     const part = ids.slice(i, i + 90);

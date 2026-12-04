@@ -27,6 +27,18 @@ export const queryExpenses = async (
   return { items: results.map(toExpense), next };
 };
 
+export const loadExpenses = async (db: D1, pending: boolean, month: string | null = null): Promise<Expense[]> => {
+  const out: Expense[] = [];
+  let after = 0;
+  for (let i = 0; i < 100; i++) {
+    const r = await queryExpenses(db, { month, pending, after, limit: 200 });
+    out.push(...r.items);
+    if (r.next === null) break;
+    after = r.next;
+  }
+  return out;
+};
+
 export const listCategories = async (db: D1) => {
   const { results } = await db
     .prepare('SELECT name, sort, builtin FROM categories ORDER BY sort, name')

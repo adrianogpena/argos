@@ -13,7 +13,7 @@ import {
 import { z } from 'zod';
 import { listBankMonths, loadBankMonth, validateMonth } from './bank.js';
 import type { D1 } from './d1.js';
-import { listCategories, listRules, queryExpenses } from './expenses.js';
+import { listCategories, listRules, loadExpenses, queryExpenses } from './expenses.js';
 import {
   bankLinesSchema,
   expensesSchema,
@@ -25,6 +25,7 @@ import {
 } from './import.js';
 import { all, receiptsCompare, receiptsReport } from './modules.js';
 import { loadStatus } from './system.js';
+import { MONEY_TOOLS } from './tools-card.js';
 import { audit, classification, ensureCategory, isLive, updateClassification, upsertRule } from './write.js';
 
 export type ToolCtx = { db: D1; now: () => number; deviceId: string };
@@ -38,18 +39,6 @@ export type Tool<S extends z.ZodType = z.ZodType> = {
 };
 
 const MAX_UPDATES = 300;
-
-const loadExpenses = async (db: D1, pending: boolean, month: string | null = null): Promise<Expense[]> => {
-  const out: Expense[] = [];
-  let after = 0;
-  for (let i = 0; i < 100; i++) {
-    const r = await queryExpenses(db, { month, pending, after, limit: 200 });
-    out.push(...r.items);
-    if (r.next === null) break;
-    after = r.next;
-  }
-  return out;
-};
 
 const allPending = (db: D1): Promise<Expense[]> => loadExpenses(db, true);
 
@@ -482,4 +471,4 @@ export const IMPORT_TOOLS: Tool[] = [
   ),
 ];
 
-export const TOOLS: Tool[] = [...BASE_TOOLS, ...IMPORT_TOOLS];
+export const TOOLS: Tool[] = [...BASE_TOOLS, ...IMPORT_TOOLS, ...MONEY_TOOLS];
