@@ -12,6 +12,7 @@ import {
   runPlan,
   tollsSchema,
 } from './import.js';
+import { all, receiptsCompare, receiptsReport } from './modules.js';
 import { loadStatus } from './system.js';
 import { audit, classification, ensureCategory, isLive, updateClassification, upsertRule } from './write.js';
 
@@ -215,6 +216,42 @@ const BASE_TOOLS: Tool[] = [
       });
       if (!out.ok) throw new Error(`${out.code}: ${out.message}`);
       return { ...plan, applied: true, rev: out.rev };
+    },
+  }),
+  tool({
+    name: 'receipts_report',
+    description: 'Talões (mercado): lojas, meses e categorias, de um mês AAAA-MM ou de todos.',
+    schema: z.object({ month: month.optional() }),
+    readOnly: true,
+    run: (a, { db }) => receiptsReport(db, a.month),
+  }),
+  tool({
+    name: 'receipts_compare',
+    description:
+      'Compara, por mês, o total dos talões com o das faturas fiscais (diferença e quantos talões estão ligados).',
+    schema: z.object({ month: month.optional() }),
+    readOnly: true,
+    run: (a, { db }) => receiptsCompare(db, a.month),
+  }),
+  tool({
+    name: 'health_list',
+    description: 'Saúde: membros e, se member for dado, os exames e as medidas dele.',
+    schema: z.object({ member: z.string().min(1).optional() }),
+    readOnly: true,
+    run: async (a, { db }) => {
+      const members = await all(db, 'SELECT id, name, kind FROM health_members ORDER BY name, id');
+      if (!a.member) return { members };
+      const exams = await all(
+        db,
+        'SELECT id, date, issued, lab, place, episode FROM health_exams WHERE member_id = ? ORDER BY date DESC, id',
+        a.member,
+      );
+      const measures = await all(
+        db,
+        'SELECT metric, value, date FROM health_measures WHERE member_id = ? ORDER BY date, metric',
+        a.member,
+      );
+      return { members, exams, measures };
     },
   }),
   tool({

@@ -1,3 +1,5 @@
+import { consumption } from '@argos/core/car';
+import { chartPoints, dailyTotals, daysShown, homeSummary, lastTank } from '@argos/core/home';
 import {
   addMonths,
   balanceByMonth,
@@ -17,6 +19,7 @@ import {
 } from '@argos/core/money';
 import type { Hono } from 'hono';
 import { err } from './errors.js';
+import { all, FUEL_SQL, SERVICE_SQL, STATUS_SQL, toFuel, toService, toStatus } from './modules.js';
 import { monthParam } from './page.js';
 import { EXPENSE_COLS, type ExpenseRow, INCOME_COLS, type IncomeRow, toExpense, toIncome } from './rows.js';
 import type { AppEnv, Clock } from './types.js';
@@ -61,6 +64,42 @@ export const reportRoutes = (app: Hono<AppEnv>, now: Clock): void => {
       forecast: plan ? forecast(items, plan, month, at, { future: month > nowKey(at) }) : null,
       pace: projection(items, at),
       balance: { rows: balance, summary: balanceSummary(balance) },
+    });
+  });
+
+  app.get('/api/reports/home', async (c) => {
+    const at = new Date(now());
+    const today = at.toISOString().slice(0, 10);
+    const db = c.env.DB;
+    const from = `${addMonths(today.slice(0, 7), -14)}-01`;
+    const { results: expRows } = await db
+      .prepare(`SELECT ${EXPENSE_COLS} FROM expenses WHERE date >= ? ORDER BY date, id`)
+      .bind(from)
+      .all<ExpenseRow>();
+    const items = expRows.map(toExpense);
+    const fuels = (await all<Parameters<typeof toFuel>[0]>(db, FUEL_SQL)).map(toFuel);
+    const services = (await all<Parameters<typeof toService>[0]>(db, SERVICE_SQL)).map(toService);
+    const statuses = (await all<Parameters<typeof toStatus>[0]>(db, STATUS_SQL)).map(toStatus);
+    const summary = homeSummary({ expenses: items, fuels, services, statuses }, today);
+    const days = daysShown(summary.month, today);
+    const daily = dailyTotals(items, summary.month, days);
+    const pending = await db.prepare('SELECT count(*) AS n FROM expenses WHERE auto = 1').first<{ n: number }>();
+    const spent = daily.filter((v) => v > 0);
+    const cons = consumption(fuels);
+    return c.json({
+      ok: true,
+      ...summary,
+      pendingReview: pending?.n ?? 0,
+      daily: {
+        days,
+        totals: daily,
+        chart: chartPoints(daily),
+        avgCents: days ? Math.round(daily.reduce((a, b) => a + b, 0) / days) : 0,
+        maxCents: Math.max(0, ...daily),
+        daysWithSpend: spent.length,
+      },
+      tank: lastTank(fuels, statuses),
+      car: { lastConsumption: cons.length ? cons[cons.length - 1] : null },
     });
   });
 };

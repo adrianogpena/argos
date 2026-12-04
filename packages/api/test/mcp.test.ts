@@ -89,6 +89,9 @@ describe('/mcp: protocolo e acesso', () => {
       'expenses_confirm',
       'expenses_import',
       'expenses_review',
+      'health_list',
+      'receipts_compare',
+      'receipts_report',
       'rule_set',
       'rules_list',
       'status',
@@ -279,5 +282,62 @@ describe('/mcp: ferramentas de importação', () => {
     });
     expect(exp.data).toMatchObject({ applied: true, counts: { new: 1 } });
     expect((h.d.prepare('SELECT count(*) AS n FROM expenses').get() as { n: number }).n).toBe(1);
+  });
+});
+
+describe('/mcp: Saúde, talões e validação de mês', () => {
+  it('health_list, receipts_report e receipts_compare leem sem gravar', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('mcp');
+    h.d
+      .prepare(
+        "INSERT INTO health_members (id, name, kind, rev, updated_at) VALUES ('m1', 'Fulano Exemplo', 'human', 1, 'x')",
+      )
+      .run();
+    h.d
+      .prepare(
+        "INSERT INTO health_measures (id, member_id, metric, value, date, updated_at) VALUES ('a', 'm1', 'weight', 70, '2026-12-01', 'x')",
+      )
+      .run();
+    h.d
+      .prepare(
+        "INSERT INTO receipts (id, store, date, paid_cents, source, updated_at) VALUES ('r1', 'Loja Exemplo', '2026-12-01', 1500, 'pdf', 'x')",
+      )
+      .run();
+    const list = await call(h, token, 'health_list', { member: 'm1' });
+    expect(list.data).toMatchObject({
+      members: [{ id: 'm1' }],
+      exams: [],
+      measures: [{ metric: 'weight', value: 70 }],
+    });
+    expect((await call(h, token, 'receipts_report', { month: '2026-12' })).data).toMatchObject({
+      stores: [{ store: 'Loja Exemplo', paidCents: 1500 }],
+    });
+    expect((await call(h, token, 'receipts_compare')).data).toMatchObject({
+      items: [{ month: '2026-12', receipts: { n: 1 }, diffCents: 1500 }],
+    });
+  });
+
+  it('bank_month_validate: simula por padrão; apply em modo espelho recusa; live grava', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('mcp');
+    h.d
+      .prepare(
+        "INSERT INTO bank_lines (id, account, date, description, amount_cents, balance_cents, seq, stmt, imported_at) VALUES ('b1', 'SIMPLES', '2026-11-05', 'X', -1000, 9000, 1, '2026-11', 'x')",
+      )
+      .run();
+    expect((await call(h, token, 'bank_month_validate', { month: '2026-11' })).data).toMatchObject({
+      applied: false,
+      to: 'validado',
+      unbalanced: [],
+    });
+    expect((await call(h, token, 'bank_month_validate', { month: '2026-11', apply: true })).isError).toBe(true);
+    expect(h.d.prepare('SELECT count(*) AS n FROM bank_months').get()).toEqual({ n: 0 });
+    h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
+    expect((await call(h, token, 'bank_month_validate', { month: '2026-11', apply: true })).data).toMatchObject({
+      applied: true,
+    });
+    expect(h.d.prepare('SELECT status FROM bank_months').get()).toEqual({ status: 'validado' });
+    expect((await call(h, token, 'bank_month_validate', { month: '2030-01' })).isError).toBe(true);
   });
 });

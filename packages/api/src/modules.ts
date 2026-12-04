@@ -16,7 +16,7 @@ const json = <T>(s: string | null): T | null => {
   }
 };
 
-const all = async <T>(db: D1, sql: string, ...args: unknown[]): Promise<T[]> =>
+export const all = async <T>(db: D1, sql: string, ...args: unknown[]): Promise<T[]> =>
   (
     await db
       .prepare(sql)
@@ -224,11 +224,11 @@ export const toStatus = (r: StatusRow) => ({
   note: r.note ?? '',
 });
 
-const FUEL_SQL =
+export const FUEL_SQL =
   'SELECT id, date, odometer_km, liters, total_cents, "full", fuel_level_pct, station, note FROM car_fuel ORDER BY date, odometer_km, id';
-const SERVICE_SQL =
+export const SERVICE_SQL =
   'SELECT id, date, odometer_km, kind, cost_cents, next_km, next_date, note FROM car_service ORDER BY date, id';
-const STATUS_SQL =
+export const STATUS_SQL =
   'SELECT id, date, odometer_km, fuel_level_pct, dash_range_km, dash_avg_l100, note FROM car_status ORDER BY date, id';
 
 type TollRow = {
@@ -424,6 +424,55 @@ const healthRoutes = (app: Hono<AppEnv>): void => {
 
 /* ---------- Faturas ---------- */
 
+export const receiptsReport = async (db: D1, month: string | undefined) => {
+  const w = month ? 'WHERE month = ?' : '';
+  const args = month ? [month] : [];
+  const stores = await all(
+    db,
+    `SELECT store, count(*) AS n, sum(paid_cents) AS paidCents, sum(COALESCE(savings_cents, 0)) AS savingsCents FROM receipts ${w} GROUP BY store ORDER BY paidCents DESC, store`,
+    ...args,
+  );
+  const months = await all(
+    db,
+    `SELECT month, count(*) AS n, sum(paid_cents) AS paidCents FROM receipts ${w} GROUP BY month ORDER BY month`,
+    ...args,
+  );
+  const categories = await all(
+    db,
+    `SELECT COALESCE(l.category, '') AS category, sum(l.net_cents) AS netCents FROM receipt_lines l JOIN receipts r ON r.id = l.receipt_id ${month ? 'WHERE r.month = ?' : ''} GROUP BY COALESCE(l.category, '') ORDER BY netCents DESC`,
+    ...args,
+  );
+  return { month: month ?? null, stores, months, categories };
+};
+
+export const receiptsCompare = async (db: D1, month: string | undefined) => {
+  const w = month ? 'WHERE month = ?' : '';
+  const args = month ? [month] : [];
+  const receipts = await all<{ month: string; n: number; totalCents: number; linked: number }>(
+    db,
+    `SELECT month, count(*) AS n, sum(paid_cents) AS totalCents, sum(fiscal_doc_id IS NOT NULL) AS linked FROM receipts ${w} GROUP BY month ORDER BY month`,
+    ...args,
+  );
+  const docs = await all<{ month: string; n: number; totalCents: number }>(
+    db,
+    `SELECT month, count(*) AS n, sum(total_cents) AS totalCents FROM fiscal_docs ${w ? `${w} AND cancelled = 0` : 'WHERE cancelled = 0'} GROUP BY month ORDER BY month`,
+    ...args,
+  );
+  const keys = [...new Set([...receipts.map((r) => r.month), ...docs.map((d) => d.month)])].sort();
+  return {
+    items: keys.map((k) => {
+      const r = receipts.find((x) => x.month === k);
+      const d = docs.find((x) => x.month === k);
+      return {
+        month: k,
+        receipts: { n: r?.n ?? 0, totalCents: r?.totalCents ?? 0, linked: r?.linked ?? 0 },
+        fiscalDocs: { n: d?.n ?? 0, totalCents: d?.totalCents ?? 0 },
+        diffCents: (r?.totalCents ?? 0) - (d?.totalCents ?? 0),
+      };
+    }),
+  };
+};
+
 const faturaRoutes = (app: Hono<AppEnv>): void => {
   app.get('/api/fiscal-docs', async (c) => {
     const month = monthParam(c);
@@ -469,55 +518,13 @@ const faturaRoutes = (app: Hono<AppEnv>): void => {
   app.get('/api/reports/receipts', async (c) => {
     const month = monthParam(c);
     if (month === null) return c.json(err('validation', 'invalid month'), 400);
-    const w = month ? 'WHERE month = ?' : '';
-    const args = month ? [month] : [];
-    const stores = await all(
-      c.env.DB,
-      `SELECT store, count(*) AS n, sum(paid_cents) AS paidCents, sum(COALESCE(savings_cents, 0)) AS savingsCents FROM receipts ${w} GROUP BY store ORDER BY paidCents DESC, store`,
-      ...args,
-    );
-    const months = await all(
-      c.env.DB,
-      `SELECT month, count(*) AS n, sum(paid_cents) AS paidCents FROM receipts ${w} GROUP BY month ORDER BY month`,
-      ...args,
-    );
-    const categories = await all(
-      c.env.DB,
-      `SELECT COALESCE(l.category, '') AS category, sum(l.net_cents) AS netCents FROM receipt_lines l JOIN receipts r ON r.id = l.receipt_id ${month ? 'WHERE r.month = ?' : ''} GROUP BY COALESCE(l.category, '') ORDER BY netCents DESC`,
-      ...args,
-    );
-    return c.json({ ok: true, month: month ?? null, stores, months, categories });
+    return c.json({ ok: true, ...(await receiptsReport(c.env.DB, month)) });
   });
 
   app.get('/api/reports/receipts/compare', async (c) => {
     const month = monthParam(c);
     if (month === null) return c.json(err('validation', 'invalid month'), 400);
-    const w = month ? 'WHERE month = ?' : '';
-    const args = month ? [month] : [];
-    const receipts = await all<{ month: string; n: number; totalCents: number; linked: number }>(
-      c.env.DB,
-      `SELECT month, count(*) AS n, sum(paid_cents) AS totalCents, sum(fiscal_doc_id IS NOT NULL) AS linked FROM receipts ${w} GROUP BY month ORDER BY month`,
-      ...args,
-    );
-    const docs = await all<{ month: string; n: number; totalCents: number }>(
-      c.env.DB,
-      `SELECT month, count(*) AS n, sum(total_cents) AS totalCents FROM fiscal_docs ${w ? `${w} AND cancelled = 0` : 'WHERE cancelled = 0'} GROUP BY month ORDER BY month`,
-      ...args,
-    );
-    const keys = [...new Set([...receipts.map((r) => r.month), ...docs.map((d) => d.month)])].sort();
-    return c.json({
-      ok: true,
-      items: keys.map((k) => {
-        const r = receipts.find((x) => x.month === k);
-        const d = docs.find((x) => x.month === k);
-        return {
-          month: k,
-          receipts: { n: r?.n ?? 0, totalCents: r?.totalCents ?? 0, linked: r?.linked ?? 0 },
-          fiscalDocs: { n: d?.n ?? 0, totalCents: d?.totalCents ?? 0 },
-          diffCents: (r?.totalCents ?? 0) - (d?.totalCents ?? 0),
-        };
-      }),
-    });
+    return c.json({ ok: true, ...(await receiptsCompare(c.env.DB, month)) });
   });
 };
 
