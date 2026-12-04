@@ -1,0 +1,19 @@
+name = "argos-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "argos"
+database_id = "TROCAR-PELO-ID-DO-wrangler-d1-create"
+migrations_dir = "../db/migrations"
+
+# Ensaio: wrangler deploy --env ensaio
+[env.ensaio]
+name = "argos-api-ensaio"
+
+[[env.ensaio.d1_databases]]
+binding = "DB"
+database_name = "argos-ensaio"
+database_id = "TROCAR-PELO-ID-DO-wrangler-d1-create-ensaio"
+migrations_dir = "../db/migrations"

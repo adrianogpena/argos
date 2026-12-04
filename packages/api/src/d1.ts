@@ -6,4 +6,4 @@ export type Stmt = {
   run(): Promise<unknown>;
 };
 export type D1 = { prepare(sql: string): Stmt; batch(stmts: Stmt[]): Promise<unknown[]> };
-export type Env = { DB: D1 };
+export type Env = { DB: D1; BOOTSTRAP_TOKEN?: string };

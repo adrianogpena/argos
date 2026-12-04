@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { Env } from './d1.js';
+import type { D1, Env } from './d1.js';
 import { applyBatch, batchSchema, MirrorError } from './mirror.js';
 
 export const sha256Hex = async (s: string): Promise<string> =>
@@ -9,6 +9,17 @@ export const sha256Hex = async (s: string): Promise<string> =>
 
 const MAX_FAILS = 8;
 const WINDOW_MS = 15 * 60_000;
+
+type Fail = { window_start: number; count: number } | null;
+const recordFailure = async (db: D1, ip: string, t: number, fail: Fail) => {
+  const fresh = !fail || t - fail.window_start >= WINDOW_MS;
+  await db
+    .prepare(
+      'INSERT INTO auth_failures (ip, window_start, count) VALUES (?, ?, 1) ON CONFLICT(ip) DO UPDATE SET window_start = ?, count = ?',
+    )
+    .bind(ip, t, fresh ? t : fail.window_start, fresh ? 1 : fail.count + 1)
+    .run();
+};
 
 type Vars = { deviceId: string; scope: string };
 const err = (code: string, message: string) => ({ error: { code, message } });
@@ -30,6 +41,15 @@ export const createApp = (now: () => number = Date.now) => {
     if (fail && t - fail.window_start < WINDOW_MS && fail.count >= MAX_FAILS)
       return c.json(err('rate_limited', 'too many attempts'), 429);
     const m = /^Bearer (.+)$/.exec(c.req.header('authorization') ?? '');
+    if (c.req.path === '/api/bootstrap') {
+      const secret = c.env.BOOTSTRAP_TOKEN;
+      const ok = !!secret && !!m && (await sha256Hex(m[1] as string)) === (await sha256Hex(secret));
+      if (!ok) {
+        await recordFailure(db, ip, t, fail);
+        return c.json(err('auth', 'invalid token'), 401);
+      }
+      return next();
+    }
     const dev = m
       ? await db
           .prepare('SELECT id, scope FROM devices WHERE token_hash = ? AND revoked_at IS NULL')
@@ -37,18 +57,26 @@ export const createApp = (now: () => number = Date.now) => {
           .first<{ id: string; scope: string }>()
       : null;
     if (!dev) {
-      const fresh = !fail || t - fail.window_start >= WINDOW_MS;
-      await db
-        .prepare(
-          'INSERT INTO auth_failures (ip, window_start, count) VALUES (?, ?, 1) ON CONFLICT(ip) DO UPDATE SET window_start = ?, count = ?',
-        )
-        .bind(ip, t, fresh ? t : fail.window_start, fresh ? 1 : fail.count + 1)
-        .run();
+      await recordFailure(db, ip, t, fail);
       return c.json(err('auth', 'invalid token'), 401);
     }
     c.set('deviceId', dev.id);
     c.set('scope', dev.scope);
     return next();
+  });
+
+  app.post('/api/bootstrap', async (c) => {
+    const db = c.env.DB;
+    const any = await db.prepare('SELECT id FROM devices LIMIT 1').first();
+    if (any) return c.json(err('conflict', 'already bootstrapped'), 409);
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    const token = `ag2_${[...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+    const id = crypto.randomUUID();
+    await db
+      .prepare('INSERT INTO devices (id, name, scope, token_hash, created_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(id, 'admin', 'admin', await sha256Hex(token), new Date(now()).toISOString())
+      .run();
+    return c.json({ ok: true, deviceId: id, token }, 201);
   });
 
   app.use('/api/mirror/*', async (c, next) => {
