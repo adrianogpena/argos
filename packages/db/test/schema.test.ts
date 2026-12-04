@@ -14,7 +14,7 @@ describe('0001_base', () => {
   it('applies on an empty database and creates every table', () => {
     const db = fresh();
     const t = db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").get();
-    expect(t?.n).toBe(33);
+    expect(t?.n).toBe(34);
   });
 
   it('month is generated from date', () => {

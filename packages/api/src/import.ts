@@ -451,6 +451,41 @@ export const planHealthExam = async (
   return planned;
 };
 
+// --- rede UNIR (documentos meta, places-N, line-*): substitui por id; é dado público refeito de vez em quando ---
+
+export const unirNetSchema = z.object({
+  records: z
+    .array(z.object({ id: z.string().regex(/^[A-Za-z0-9._-]{1,60}$/) }).catchall(z.unknown()))
+    .min(1)
+    .max(IMPORT_MAX_ITEMS),
+});
+
+export const planUnirNet = async (
+  db: D1,
+  a: z.infer<typeof unirNetSchema>,
+  at: string,
+  deviceId: string | null,
+): Promise<Planned | { error: string }> => {
+  const ids = new Set(a.records.map((r) => r.id));
+  if (ids.size !== a.records.length) return { error: 'ids repetidos' };
+  const big = a.records.find((r) => JSON.stringify(r).length > 8192);
+  if (big) return { error: `registro acima de 8 KB: ${big.id}` };
+  const have = new Set(
+    (await inChunks<{ k: string }>(db, 'SELECT id AS k FROM unir_net WHERE id IN', [...ids])).map((r) => r.k),
+  );
+  const stmts = a.records.map((r) =>
+    p(db, 'INSERT OR REPLACE INTO unir_net (id, json, updated_at) VALUES (?, ?, ?)', r.id, JSON.stringify(r), at),
+  );
+  stmts.push(audit(db, at, deviceId, 'import', 'unir_net', at, null, { records: a.records.length }));
+  const repeated = a.records.filter((r) => have.has(r.id)).length;
+  return {
+    entity: 'unir_net',
+    stmts,
+    counts: { received: a.records.length, new: a.records.length - repeated, replaced: repeated },
+    sample: a.records.slice(0, 5).map((r) => ({ id: r.id })),
+  };
+};
+
 // --- execução ---
 
 export const runPlan = async (db: D1, plan: Planned, apply: boolean): Promise<ImportResult> => {
@@ -500,7 +535,5 @@ export const importRoutes = (app: Hono<AppEnv>, now: Clock): void => {
   route('expenses', expensesSchema, planExpenses);
   route('tolls', tollsSchema, planTolls);
   for (const g of Object.keys(GROUPS) as Group[]) route(g, rowsSchema, (db, a, at, dev) => planRows(db, g, a, at, dev));
-  app.post('/api/import/unir-net', (c) =>
-    c.json(err('not_implemented', 'unir-net is a static asset; no import route'), 501),
-  );
+  route('unir-net', unirNetSchema, planUnirNet);
 };

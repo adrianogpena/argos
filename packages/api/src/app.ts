@@ -13,6 +13,7 @@ import { applyBatch, batchSchema, MirrorError } from './mirror.js';
 import { moduleRoutes } from './modules.js';
 import { reportRoutes } from './reports.js';
 import { systemRoutes } from './system.js';
+import { transportRoutes } from './transport.js';
 import type { AppEnv, Clock } from './types.js';
 
 export { sha256Hex };
@@ -83,6 +84,7 @@ export const createApp = (now: Clock = Date.now) => {
   crudRoutes(app, now);
   mcpRoutes(app, now);
   deviceRoutes(app, now);
+  transportRoutes(app);
 
   return app;
 };
