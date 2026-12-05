@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { listDevices, pairDevice, revokeDevice, type Send } from './device.js';
+import { listDevices, makeCode, pairDevice, revokeDevice, type Send } from './device.js';
 import { exportAll, push, ROUTES, type Route } from './transfer.js';
 
 const DIR = join(homedir(), '.argos', 'v2');
@@ -23,6 +23,7 @@ const flag = (flags: string[], name: string): string | undefined =>
   flags.find((f) => f.startsWith(`--${name}=`))?.slice(name.length + 3);
 
 const USAGE = `uso: argos device pair --scope=mcp|cli|app|admin --name=Nome [--target=prod|ensaio]
+     argos device code --scope=... --name=Nome   (só imprime o código de pareamento, para digitar no aparelho)
      argos device list|revoke <id> [--target=...]
      argos push ${ROUTES.join('|')} <arquivo> [--apply] [--target=...]   (simula sem --apply; tolls = CSV da Via Verde em latin1)
      argos export [--out=arquivo.json] [--target=...]`;
@@ -91,13 +92,18 @@ const main = async (): Promise<void> => {
       group,
       [cmd, ...rest].filter((x): x is string => !!x),
     );
-  if (group !== 'device' || !['pair', 'list', 'revoke'].includes(cmd ?? '')) {
+  if (group !== 'device' || !['pair', 'code', 'list', 'revoke'].includes(cmd ?? '')) {
     console.error(USAGE);
     process.exit(2);
   }
   const { target, url, token: admin, send } = connect(rest, 'admin');
 
-  if (cmd === 'pair') {
+  if (cmd === 'code') {
+    const scope = flag(rest, 'scope') ?? '';
+    const name = flag(rest, 'name') ?? '';
+    if (!SCOPES.includes(scope) || !name) throw new Error('informe --scope=app|mcp|cli|admin e --name=Nome');
+    console.log(await makeCode(send, admin, name, scope));
+  } else if (cmd === 'pair') {
     const scope = flag(rest, 'scope') ?? '';
     const name = flag(rest, 'name') ?? '';
     if (!SCOPES.includes(scope) || !name) throw new Error('informe --scope=app|mcp|cli|admin e --name=Nome');

@@ -14,11 +14,16 @@ const failed = async (what: string, res: Response): Promise<Error> => {
   return new Error(`${what}: ${res.status}${code ? ` ${code}` : ''}`);
 };
 
-/** Gera o código com o token admin e resgata na hora: o token do novo aparelho nunca passa pelo terminal. */
-export const pairDevice = async (send: Send, adminToken: string, name: string, scope: string): Promise<Paired> => {
+/** Só gera o código de pareamento (curto, de uso único); quem resgata é o aparelho, então nenhum token aparece. */
+export const makeCode = async (send: Send, adminToken: string, name: string, scope: string): Promise<string> => {
   const made = await send('POST', '/api/devices/pair', { token: adminToken, body: { name, scope } });
   if (!made.ok) throw await failed('pareamento', made);
-  const { code } = (await made.json()) as { code: string };
+  return ((await made.json()) as { code: string }).code;
+};
+
+/** Gera o código com o token admin e resgata na hora: o token do novo aparelho nunca passa pelo terminal. */
+export const pairDevice = async (send: Send, adminToken: string, name: string, scope: string): Promise<Paired> => {
+  const code = await makeCode(send, adminToken, name, scope);
   const red = await send('POST', '/api/pair/redeem', { body: { code } });
   if (!red.ok) throw await failed('resgate', red);
   return (await red.json()) as Paired;
