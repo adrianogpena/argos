@@ -83,3 +83,22 @@ export const pushNet = async (
   }
   return r;
 };
+
+/** Texto estável de `data/public/unir/net.json`: uma parada por linha, ids em ordem numérica (diffs pequenos). */
+export const serializeScan = (stops: Record<string, UnirStopData>, built: string): string => {
+  const ids = Object.keys(stops).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+  const lines = ids.map((id) => `${JSON.stringify(id)}:${JSON.stringify(stops[id])}`);
+  return `{"built":${JSON.stringify(built)},"stops":{\n${lines.join(',\n')}\n}}\n`;
+};
+
+/** Lê o arquivo do scan: `{built, stops}` (net.json) ou o mapa simples de `stops.json`. */
+export const parseScan = (text: string): { built?: string; stops: Record<string, UnirStopData> } => {
+  const j = JSON.parse(text) as { built?: unknown; stops?: unknown };
+  if (j.stops && typeof j.stops === 'object') {
+    return {
+      ...(typeof j.built === 'string' ? { built: j.built } : {}),
+      stops: j.stops as Record<string, UnirStopData>,
+    };
+  }
+  return { stops: j as Record<string, UnirStopData> };
+};

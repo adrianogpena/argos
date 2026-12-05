@@ -50,6 +50,26 @@ test('espelho: Metro avisa feed vencido', async ({ page }) => {
   await expect(page.getByText('Horário do Metro vencido')).toBeVisible();
 });
 
+test('espelho: Metro avisa feed perto de vencer (30 dias) e não avisa com folga', async ({ page }) => {
+  const feedEnd = (days: number): string => {
+    const d = new Date(Date.now() + days * 864e5);
+    return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  };
+  let end = feedEnd(10);
+  await pair(page, MIRROR);
+  await page.route('**/gtfs/metro/net.json', async (route) => {
+    const j = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...j, feed: { start: '20200101', end, version: '' } } });
+  });
+  await page.goto(`${MIRROR}/transporte/metro`);
+  await expect(page.getByText('Horário do Metro perto de vencer')).toBeVisible();
+  await expect(page.getByText('Horário do Metro vencido')).toHaveCount(0);
+  end = feedEnd(60);
+  await page.reload();
+  await expect(page.getByText('Escolha uma estação.')).toBeVisible();
+  await expect(page.getByText('perto de vencer')).toHaveCount(0);
+});
+
 test('espelho: Unir semeada pelo espelho, apelido, 10 por vez, percurso e cache no aparelho', async ({ page }) => {
   await unirStub(page);
   await pair(page, MIRROR);

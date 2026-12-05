@@ -7,6 +7,7 @@ export default defineConfig({
       { test: { name: 'db', include: ['packages/db/test/**/*.test.ts'] } },
       { test: { name: 'migrate', include: ['packages/migrate/test/**/*.test.ts'] } },
       { test: { name: 'api', include: ['packages/api/test/**/*.test.ts'] } },
+      { test: { name: 'worker', include: ['packages/worker/test/**/*.test.ts'] } },
       { test: { name: 'cli', include: ['packages/cli/test/**/*.test.ts'] } },
       { test: { name: 'functions', include: ['functions/test/**/*.test.ts'] } },
       { test: { name: 'parity', include: ['packages/core/parity/**/*.test.ts'] } },

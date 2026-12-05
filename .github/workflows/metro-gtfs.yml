@@ -1,0 +1,38 @@
+name: Metro GTFS
+
+# Toda segunda-feira baixa o GTFS público do Metro do Porto, refaz gtfs/metro/net.json e abre um PR se algo mudou.
+# O link do zip é a variável METRO_GTFS_URL do repositório (Settings > Variables); sem ela vale o endereço padrão do script.
+# Se o link mudar, o download falha, o job fica vermelho e o GitHub avisa por e-mail.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      METRO_GTFS_URL: ${{ vars.METRO_GTFS_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run metro:gtfs -- fetch
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          base: v2
+          branch: chore/metro-gtfs
+          add-paths: gtfs/metro
+          commit-message: 'Metro: atualiza o GTFS público'
+          title: 'Metro: atualiza o GTFS público'
+          body: 'Feed novo baixado pela Action semanal; net.json refeito. Confira `npm run metro:gtfs -- info` e o aviso de validade na tela Transporte.'
+          delete-branch: true

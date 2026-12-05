@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { harness } from '../../api/test/helpers.js';
 import type { Send } from '../src/device.js';
-import { fetchStop, pushNet, scan, toRecords } from '../src/unir.js';
+import { fetchStop, parseScan, pushNet, scan, serializeScan, toRecords } from '../src/unir.js';
 
 const hor = (trip: string, t: string) => ({
   trip_id: trip,
@@ -63,5 +63,47 @@ describe('argos unir', () => {
     expect(done).toMatchObject({ applied: true, new: records.length });
     const again = await pushNet(send, token, records, true);
     expect(again.replaced).toBe(records.length);
+  });
+});
+
+describe('argos unir: arquivo da rede pública', () => {
+  const s1 = stop('Parada Exemplo 1', 41.1, [hor('t1', '10:00:00')]);
+  const s2 = stop('Parada Exemplo 2', 41.3, [hor('t1', '10:20:00')]);
+  const s10 = stop('Parada Exemplo 10', 41.4, [hor('t2', '11:00:00')]);
+
+  it('grava em ordem numérica estável, uma parada por linha, independente da ordem de entrada', () => {
+    const a = serializeScan({ '10': s10, '2': s2, '1': s1 }, '2026-12-07');
+    const b = serializeScan({ '1': s1, '2': s2, '10': s10 }, '2026-12-07');
+    expect(a).toBe(b);
+    const lines = a.split('\n');
+    expect(lines).toHaveLength(6);
+    expect(lines[1]?.startsWith('"1":')).toBe(true);
+    expect(lines[3]?.startsWith('"10":')).toBe(true);
+    expect(a.endsWith('\n')).toBe(true);
+  });
+
+  it('lê de volta o formato novo e o mapa simples antigo', () => {
+    const text = serializeScan({ '1': s1, '2': s2 }, '2026-12-07');
+    expect(parseScan(text)).toEqual({ built: '2026-12-07', stops: { '1': s1, '2': s2 } });
+    expect(parseScan(JSON.stringify({ '1': s1 }))).toEqual({ stops: { '1': s1 } });
+    expect(toRecords(parseScan(text).stops, '2026-12-07')[0]?.id).toBe('meta');
+  });
+
+  it('respeita o limite de ids e a concorrência', async () => {
+    let live = 0;
+    let peak = 0;
+    const ids: number[] = [];
+    const f = (async (url: string) => {
+      ids.push(Number(/vng:(\d+)/.exec(String(url))?.[1]));
+      live++;
+      peak = Math.max(peak, live);
+      await new Promise((r) => setTimeout(r, 1));
+      live--;
+      return new Response('{}', { status: 404 });
+    }) as unknown as typeof fetch;
+    await scan('2026-12-07', { max: 20, parallel: 3, fetchFn: f });
+    expect(Math.max(...ids)).toBe(20);
+    expect(ids).toHaveLength(20);
+    expect(peak).toBeLessThanOrEqual(3);
   });
 });

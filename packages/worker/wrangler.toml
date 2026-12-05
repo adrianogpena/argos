@@ -2,6 +2,13 @@ name = "argos-api"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
+# Um único Cron diário (06:30 UTC): o despachador em src/scheduled.ts roda todos os jobs (M2 aviso do Metro; M4/M5 depois).
+[triggers]
+crons = ["30 6 * * *"]
+
+[vars]
+SITE_URL = "https://argos-ejb.pages.dev"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "argos"
@@ -11,6 +18,12 @@ migrations_dir = "../db/migrations"
 # Ensaio: wrangler deploy --env ensaio
 [env.ensaio]
 name = "argos-api-ensaio"
+
+[env.ensaio.triggers]
+crons = []
+
+[env.ensaio.vars]
+SITE_URL = "https://argos-ejb.pages.dev"
 
 [[env.ensaio.d1_databases]]
 binding = "DB"

@@ -1,0 +1,49 @@
+name: Rede UNIR
+
+on:
+  schedule:
+    - cron: '0 5 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: unir
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Scan da rede pública (~2 000 pedidos, 8 em paralelo; falha se vier quase vazio)
+        run: npm run argos -- unir scan --out=data/public/unir/net.json --parallel=8 --min=50
+      - run: node scripts/check-public.mjs data/public/unir/net.json
+      - name: Abre PR se mudou
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain -- data/public/unir/net.json)" ]; then
+            echo "Rede UNIR sem mudanças."
+            exit 0
+          fi
+          branch="unir/net-$(date -u +%Y-%m-%d)-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add data/public/unir/net.json
+          git commit -m "UNIR: atualiza a rede pública"
+          git push origin "$branch"
+          gh pr create --base v2 --head "$branch" \
+            --title "UNIR: atualiza a rede pública" \
+            --body "Scan mensal da rede UNIR (dados públicos). Depois de mesclar, no computador do dono: argos unir push --from=data/public/unir/net.json (simula) e depois com --apply."

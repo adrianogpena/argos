@@ -1,10 +1,10 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { listDevices, makeCode, pairDevice, revokeDevice, type Send } from './device.js';
 import { planLinks } from './link-receipts.js';
 import { exportAll, push, ROUTES, type Route } from './transfer.js';
-import { pushNet, scan, toRecords } from './unir.js';
+import { parseScan, pushNet, scan, serializeScan, toRecords } from './unir.js';
 
 const DIR = join(homedir(), '.argos', 'v2');
 const SCOPES = ['app', 'mcp', 'cli', 'admin'];
@@ -29,8 +29,8 @@ const USAGE = `uso: argos device pair --scope=mcp|cli|app|admin --name=Nome [--t
      argos device list|revoke <id> [--target=...]
      argos push ${ROUTES.join('|')} <arquivo> [--apply] [--target=...]   (simula sem --apply; tolls = CSV da Via Verde em latin1)
      argos link-receipts   [--apply]   (preenche fiscal_doc_id dos talões; simula sem --apply)
-     argos unir scan [AAAA-MM-DD]   (lê os horários de todas as paradas da UNIR, uns 2 000 pedidos; guarda em ~/.argos/unir/stops.json)
-     argos unir push [--apply] [--target=...]   (monta a rede a partir do scan e envia para unir_net; simula sem --apply)
+     argos unir scan [AAAA-MM-DD] [--out=arquivo] [--max=2600] [--parallel=8] [--min=0]   (lê os horários da UNIR, uns 2 000 pedidos, sem token; padrão ~/.argos/unir/stops.json; a Action usa --out=data/public/unir/net.json)
+     argos unir push [--apply] [--from=arquivo] [--target=...]   (monta a rede a partir do scan e envia para unir_net; simula sem --apply)
      argos export [--out=arquivo.json] [--target=...]`;
 
 const connect = (rest: string[], scopeFile: 'admin' | 'cli') => {
@@ -117,17 +117,32 @@ const linkReceipts = async (rest: string[]): Promise<void> => {
 };
 
 const unirCmd = async (rest: string[]): Promise<void> => {
-  const dir = join(homedir(), '.argos', 'unir');
-  const file = join(dir, 'stops.json');
+  const file = flag(rest, 'out') ?? flag(rest, 'from') ?? join(homedir(), '.argos', 'unir', 'stops.json');
   const pos = rest.filter((a) => !a.startsWith('--'));
   if (pos[0] === 'scan') {
     const date = pos[1] ?? new Date().toISOString().slice(0, 10);
-    const stops = await scan(date, { onProgress: (d, n) => d % 400 === 0 && process.stderr.write(`… ${d}/${n}\n`) });
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(file, JSON.stringify(stops));
-    console.log(`${Object.keys(stops).length} paradas guardadas em ${file}`);
+    const max = Number(flag(rest, 'max') ?? 2600);
+    const parallel = Number(flag(rest, 'parallel') ?? 8);
+    const min = Number(flag(rest, 'min') ?? 0);
+    if (![max, parallel, min].every((n) => Number.isInteger(n) && n >= 0) || max < 1 || parallel < 1)
+      throw new Error('--max, --parallel e --min devem ser inteiros (max e parallel >= 1)');
+    const stops = await scan(date, {
+      max,
+      parallel,
+      onProgress: (d, n) =>
+        d % 400 === 0 &&
+        process.stderr.write(`… ${d}/${n}
+`),
+    });
+    const found = Object.keys(stops).length;
+    if (found === 0 || found < min)
+      throw new Error(`scan suspeito: ${found} paradas (mínimo ${Math.max(min, 1)}); nada gravado`);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, serializeScan(stops, date));
+    console.log(`${found} paradas guardadas em ${file}`);
   } else if (pos[0] === 'push') {
-    const records = toRecords(JSON.parse(readFileSync(file, 'utf8')));
+    const { built, stops } = parseScan(readFileSync(file, 'utf8'));
+    const records = toRecords(stops, built);
     const apply = rest.includes('--apply');
     const { token, send } = connect(rest, 'cli');
     const r = await pushNet(send, token, records, apply);
@@ -135,7 +150,7 @@ const unirCmd = async (rest: string[]): Promise<void> => {
       `${apply ? 'GRAVADO' : 'Simulação (nada gravado; use --apply)'}: ${records.length} registros em ${r.batches} lote(s)`,
     );
     console.log(`  novos: ${r.new}; substituídos: ${r.replaced}`);
-  } else throw new Error('uso: argos unir scan [data] | push [--apply]');
+  } else throw new Error('uso: argos unir scan [data] [--out=] | push [--apply] [--from=]');
 };
 
 const main = async (): Promise<void> => {
