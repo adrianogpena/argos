@@ -17,13 +17,6 @@ const stop = (name: string, lat: number, horarios: ReturnType<typeof hor>[]) => 
   prg: 'x',
   horarios,
 });
-const hor = (trip: string, t: string) => ({
-  trip_id: trip,
-  chegada: t,
-  linha: '100',
-  destino: 'Fim Exemplo',
-  sentido: 'A',
-});
 
 const fake = (known: Record<string, unknown>): typeof fetch =>
   (async (url: string) => {

@@ -96,3 +96,53 @@ test('ao vivo: favorita do Metro grava em prefs bus.setup e aparece em outro apa
     });
   }).toPass();
 });
+
+test('espelho: adicionar linha STCP, minha paragem, rastreio ao vivo, configurações e persistência', async ({ page }) => {
+  await pair(page, MIRROR);
+  await page.goto(`${MIRROR}/transporte/unir`);
+  await page.getByRole('button', { name: '+ Adicionar linha' }).click();
+  const dlg = page.getByRole('dialog');
+  await dlg.getByRole('button', { name: 'Adicionar linha' }).click();
+  await expect(dlg.getByText('Informe o número da linha.')).toBeVisible();
+  await dlg.getByLabel('Número da linha').fill('EX1');
+  await dlg.getByLabel('Um código de paragem desta linha').fill('EXA1');
+  await dlg.getByRole('button', { name: 'Adicionar linha' }).click();
+  await expect(dlg).toBeHidden();
+  await expect(page).toHaveURL(/\/transporte\/l[a-z0-9]+$/);
+  await expect(page.getByText('Alameda Seis', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Toque numa paragem abaixo')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Um sentido' })).toBeDisabled();
+
+  await page.getByRole('button', { name: /Alameda Seis EXA6/ }).click();
+  await page.getByRole('button', { name: 'Definir como minha paragem' }).click();
+  const panel = page.locator('section.panel[aria-live]');
+  await expect(panel).toContainText('Minha paragem');
+  await expect(panel.locator('.bus').first()).toContainText('11min');
+  await expect(panel.locator('.bus').first()).toContainText('a 3 paragens');
+  await expect(panel.locator('.bus').first()).toContainText('próxima: Praça Três em 2 min');
+  await expect(panel.locator('.bus').first()).toContainText('2 min de atraso');
+  await expect(panel.locator('.bus').first()).toContainText('para Alameda Seis');
+  await expect(page.locator('.tl .marker').first()).toContainText('Próximo');
+  await expect(page.locator('.tl .stop.mine')).toContainText('MINHA PARAGEM');
+  await expect(panel).toContainText(/Atualizado \d\d:\d\d:\d\d · \d+s/);
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Linha EX1 para Alameda Seis' })).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('section.panel[aria-live] .bus').first()).toContainText('a 3 paragens');
+
+  await page.getByRole('button', { name: 'Configurações' }).click();
+  await expect(dlg).toContainText(/Hoje neste aparelho: \d+ requisições à STCP em \d+ atualizações/);
+  await dlg.getByRole('group', { name: 'Atualizar a cada' }).getByRole('button', { name: '60 s' }).click();
+  await expect(dlg.getByRole('group', { name: 'Atualizar a cada' }).getByRole('button', { name: '60 s' })).toHaveAttribute('aria-pressed', 'true');
+  await dlg.getByRole('button', { name: 'Colar uma configuração' }).click();
+  await dlg.getByLabel('Configuração').fill('{"v":2}');
+  await dlg.getByRole('button', { name: 'Usar esta configuração' }).click();
+  await expect(dlg.getByText('Isso não é uma configuração do Argos.')).toBeVisible();
+  await dlg.getByRole('button', { name: 'Pronto' }).click();
+
+  await page.getByRole('button', { name: '⋯ Linha' }).click();
+  page.once('dialog', (d) => void d.accept());
+  await dlg.getByRole('button', { name: 'Remover linha' }).click();
+  await expect(page).toHaveURL(/\/transporte\/unir$/);
+  await expect(page.getByRole('button', { name: /Linha EX1/ })).toHaveCount(0);
+});

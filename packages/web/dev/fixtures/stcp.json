@@ -1,0 +1,14 @@
+{
+  "routes": [
+    { "route_id": "9001", "route_short_name": "EX1", "route_color": "0066AA", "route_long_name": "Linha Exemplo" }
+  ],
+  "stops": [
+    { "stop_id": "EXA1", "stop_code": "EXA1", "stop_name": "Largo Um", "stop_sequence": 1 },
+    { "stop_id": "EXA2", "stop_code": "EXA2", "stop_name": "Rua Dois", "stop_sequence": 2 },
+    { "stop_id": "EXA3", "stop_code": "EXA3", "stop_name": "Praça Três", "stop_sequence": 3 },
+    { "stop_id": "EXA4", "stop_code": "EXA4", "stop_name": "Avenida Quatro", "stop_sequence": 4 },
+    { "stop_id": "EXA5", "stop_code": "EXA5", "stop_name": "Travessa Cinco", "stop_sequence": 5 },
+    { "stop_id": "EXA6", "stop_code": "EXA6", "stop_name": "Alameda Seis", "stop_sequence": 6 }
+  ],
+  "bus": { "trip": "T1", "nextIdx": 2, "minutesAtNext": 2, "step": 3 }
+}
