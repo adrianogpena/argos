@@ -5,22 +5,41 @@ import type { ExpensesReport } from '../../lib/gastos.js';
 
 let { report }: { report: ExpensesReport } = $props();
 
-const top = $derived(report.merchants.rows.reduce((m, r) => Math.max(m, r.amountCents), 1));
+const RANGES = [
+  { id: 'month' as const, label: 'Mês' },
+  { id: '12m' as const, label: '12 meses' },
+  { id: 'year' as const, label: 'Ano' },
+];
+let range = $state<'month' | '12m' | 'year'>('month');
+const merchants = $derived(report.merchantsByRange?.[range] ?? report.merchants);
+const top = $derived(merchants.rows.reduce((m, r) => Math.max(m, r.amountCents), 1));
+const hint = $derived.by(() => {
+  const m = monthName(report.month);
+  if (!report.merchantsByRange) return `últimos 3 meses até ${m}`;
+  if (range === 'month') return m;
+  if (range === '12m') return `12 meses até ${m}`;
+  return `ano de ${report.month.slice(0, 4)} até ${m}`;
+});
 </script>
 
 <section class="stack">
   <div class="panel">
     <h2>Maiores comerciantes</h2>
-    <p class="hint">Últimos 3 meses até {monthName(report.month)}.</p>
-    {#each report.merchants.rows as r (r.key)}
+    {#if report.merchantsByRange}
+      <div class="chips" role="group" aria-label="Período dos comerciantes">
+        {#each RANGES as r (r.id)}<button class="chip" type="button" aria-pressed={range === r.id} onclick={() => (range = r.id)}>{r.label}</button>{/each}
+      </div>
+    {/if}
+    <p class="hint">Período: {hint}.</p>
+    {#each merchants.rows as r (r.key)}
       <div class="fc-r"><span title={`${r.name} · ${r.category}`}>{r.name} <span class="mu">· {r.count} compras</span></span><span class="num">{eur(r.amountCents)}</span></div>
       <div class="bar" role="img" aria-label={`${r.name}: ${r.count} compras`}><i style={`width:${((r.amountCents / top) * 100).toFixed(1)}%`}></i></div>
     {:else}
       <p class="mu">Sem gastos no período.</p>
     {/each}
-    {#if report.merchants.rows.length}
+    {#if merchants.rows.length}
       <p class="hint">
-        Os {report.merchants.rows.length} maiores somam {pct(report.merchants.rows.reduce((s, r) => s + r.share, 0))} do total do período ({eur(report.merchants.totalCents)}).
+        Os {merchants.rows.length} maiores somam {pct(merchants.rows.reduce((s, r) => s + r.share, 0))} do total do período ({eur(merchants.totalCents)}).
       </p>
     {/if}
   </div>

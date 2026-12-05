@@ -1,0 +1,50 @@
+{
+  "ok": true,
+  "items": [
+    {
+      "id": "e1",
+      "date": "2026-12-03",
+      "amountCents": 4590,
+      "category": "Mercado",
+      "note": "Loja Exemplo",
+      "need": "essential",
+      "auto": true,
+      "key": "loja-exemplo",
+      "rev": 1
+    },
+    {
+      "id": "e2",
+      "date": "2026-12-01",
+      "amountCents": 1250,
+      "category": "Lazer",
+      "note": "Cinema Exemplo",
+      "need": "flexible",
+      "key": "cinema-exemplo",
+      "label": "Cinema",
+      "rev": 2
+    },
+    {
+      "id": "e3",
+      "date": "2026-12-04",
+      "amountCents": 899,
+      "category": "Sem categoria",
+      "note": "Praça Exemplo",
+      "need": "",
+      "auto": true,
+      "key": "praca-exemplo",
+      "rev": 1
+    },
+    {
+      "id": "e4",
+      "date": "2026-12-05",
+      "amountCents": 3200,
+      "category": "Mercado",
+      "note": "Loja Exemplo",
+      "need": "essential",
+      "auto": true,
+      "key": "loja-exemplo",
+      "rev": 1
+    }
+  ],
+  "next": null
+}

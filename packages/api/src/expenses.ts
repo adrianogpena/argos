@@ -9,7 +9,7 @@ import type { AppEnv } from './types.js';
 export const queryExpenses = async (
   db: D1,
   o: { month: string | null; pending: boolean; after: number; limit: number },
-): Promise<{ items: Expense[]; next: number | null }> => {
+): Promise<{ items: (Expense & { rev: number })[]; next: number | null }> => {
   const where = ['rowid > ?'];
   const args: unknown[] = [o.after];
   if (o.month) {
@@ -19,12 +19,12 @@ export const queryExpenses = async (
   if (o.pending) where.push('auto = 1');
   const { results } = await db
     .prepare(
-      `SELECT rowid AS _rowid, ${EXPENSE_COLS} FROM expenses WHERE ${where.join(' AND ')} ORDER BY rowid LIMIT ?`,
+      `SELECT rowid AS _rowid, ${EXPENSE_COLS}, rev FROM expenses WHERE ${where.join(' AND ')} ORDER BY rowid LIMIT ?`,
     )
     .bind(...args, o.limit)
-    .all<ExpenseRow & { _rowid: number }>();
+    .all<ExpenseRow & { _rowid: number; rev: number }>();
   const next = results.length === o.limit ? (results[results.length - 1] as { _rowid: number })._rowid : null;
-  return { items: results.map(toExpense), next };
+  return { items: results.map((r) => ({ ...toExpense(r), rev: r.rev })), next };
 };
 
 export const loadExpenses = async (db: D1, pending: boolean, month: string | null = null): Promise<Expense[]> => {
@@ -80,10 +80,10 @@ export const expenseRoutes = (app: Hono<AppEnv>): void => {
     const month = monthParam(c);
     if (month === null) return c.json(err('validation', 'invalid month'), 400);
     const { results } = await c.env.DB.prepare(
-      `SELECT ${INCOME_COLS} FROM income ${month ? "WHERE COALESCE(NULLIF(ref, ''), month) = ?" : ''} ORDER BY date, id`,
+      `SELECT ${INCOME_COLS}, rev FROM income ${month ? "WHERE COALESCE(NULLIF(ref, ''), month) = ?" : ''} ORDER BY date, id`,
     )
       .bind(...(month ? [month] : []))
-      .all<IncomeRow>();
-    return c.json({ ok: true, items: results.map(toIncome) });
+      .all<IncomeRow & { rev: number }>();
+    return c.json({ ok: true, items: results.map((r) => ({ ...toIncome(r), rev: r.rev })) });
   });
 };

@@ -28,6 +28,7 @@ const TYPES = {
 };
 const expensesReport = JSON.parse(readFileSync(new URL('./fixtures/expenses-report.json', import.meta.url), 'utf8'));
 const cardStatements = JSON.parse(readFileSync(new URL('./fixtures/card-statements.json', import.meta.url), 'utf8'));
+const expenses = JSON.parse(readFileSync(new URL('./fixtures/expenses.json', import.meta.url), 'utf8'));
 const state = { mode: 'mirror', paired: false };
 
 const send = (res, status, body, extra = {}) => {
@@ -64,6 +65,20 @@ createServer((req, res) => {
           : { ...expensesReport, month, forecast: null, byCategory: expensesReport.byCategory },
       );
     }
+    if (url.pathname === '/api/expenses' && req.method === 'GET') return send(res, 200, expenses);
+    if (url.pathname === '/api/categories')
+      return send(res, 200, {
+        ok: true,
+        items: ['Mercado', 'Lazer', 'Saúde'].map((name, sort) => ({ name, sort, builtin: true })),
+      });
+    if (url.pathname === '/api/rules') return send(res, 200, { ok: true, items: [] });
+    if (url.pathname === '/api/income')
+      return send(res, 200, {
+        ok: true,
+        items: [{ id: 'i1', date: '2026-12-01', amountCents: 150000, kind: 'salary', note: 'Salário Exemplo', rev: 1 }],
+      });
+    if (state.mode === 'live' && req.method !== 'GET' && /^\/api\/(expenses|rules|income)/.test(url.pathname))
+      return send(res, 200, { ok: true, rev: 2 });
     if (url.pathname === '/api/card/statements') return send(res, 200, cardStatements);
     if (url.pathname === '/api/prefs/card.plan') {
       if (req.method === 'PUT') return send(res, 200, { ok: true, key: 'card.plan', rev: 1 });

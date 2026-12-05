@@ -45,7 +45,10 @@ describe('Gastos › Visão geral', () => {
   it('clicar numa barra escolhe o mês', async () => {
     const picked: string[] = [];
     const { container } = render(Visao, { report: base, onmonth: (m: string) => picked.push(m) });
-    const bars = container.querySelectorAll('.chart .mb');
+    const chart = [...container.querySelectorAll('.chart')].find(
+      (c) => c.getAttribute('aria-label')?.includes('Gasto por mês') || c.textContent?.includes('Gasto por mês'),
+    );
+    const bars = (chart ?? container).querySelectorAll('.mb');
     (bars[2] as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(picked).toEqual([base.monthly[2]?.month]);
   });

@@ -96,6 +96,9 @@ const needNote = $derived(
         ]} />
       {/if}
       <h3 class="lab">Saldo mês a mês</h3>
+      <BarChart
+        title="Quanto sobrou em cada mês"
+        items={report.balance.rows.map((r) => ({ id: r.month, label: r.month.slice(5), value: Math.round(Math.max(0, r.balanceCents) / 100), text: `${monthName(r.month)}: ${sgn(r.balanceCents)}` }))} />
       <ul class="list">
         {#each report.balance.rows.filter((r) => r.earnedCents || r.spentCents) as r (r.month)}
           <li>

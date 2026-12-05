@@ -49,6 +49,7 @@ export interface ExpensesReport {
     totalCents: number;
     rows: { key: string; name: string; category: string; amountCents: number; count: number; share: number }[];
   };
+  merchantsByRange?: Record<'month' | '12m' | 'year', ExpensesReport['merchants']>;
   labels: { category: string; amountCents: number; labels: { label: string; amountCents: number }[] }[];
   forecast: Forecast | null;
   pace: {
@@ -82,3 +83,60 @@ export const currentMonth = (): string => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
+
+export interface ExpenseItem {
+  id: string;
+  date: string;
+  amountCents: number;
+  category: string;
+  note: string;
+  need: 'essential' | 'flexible' | '';
+  source?: string;
+  auto?: boolean;
+  key?: string;
+  motivo?: string;
+  label?: string;
+  card?: true;
+  coverflex?: true;
+  ck?: 'interest' | 'stamp' | 'fee';
+  inst?: { of: number; n: number; leftCents?: number; last?: true };
+  rev: number;
+}
+
+export interface IncomeItem {
+  id: string;
+  date: string;
+  amountCents: number;
+  kind: string;
+  note: string;
+  skip?: boolean;
+  rev: number;
+}
+
+export interface RuleItem {
+  key: string;
+  category: string | null;
+  need: string | null;
+  note: string | null;
+  tag: string | null;
+  skip: boolean;
+  rev: number;
+}
+
+export type ExpenseFilter = 'all' | 'review' | 'essential' | 'flexible';
+
+export const NEED_LABEL: Record<string, string> = { essential: 'Essencial', flexible: 'Flexível' };
+export const UNCATEGORIZED = 'Sem categoria';
+
+export const filterExpenses = (items: ExpenseItem[], filter: ExpenseFilter): ExpenseItem[] =>
+  items
+    .filter((x) => filter === 'all' || (filter === 'review' ? x.auto === true : x.need === filter))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.amountCents - a.amountCents);
+
+export const reviewCount = (items: ExpenseItem[]): number => items.filter((x) => x.auto === true).length;
+
+/** Outros lançamentos do mesmo comerciante ainda não confirmados. */
+export const similarCount = (items: ExpenseItem[], x: Pick<ExpenseItem, 'id' | 'key'>): number =>
+  x.key ? items.filter((y) => y.key === x.key && y.id !== x.id && y.auto === true).length : 0;
+
+export const instLabel = (i: NonNullable<ExpenseItem['inst']>): string => `parcela ${i.n}/${i.of}`;

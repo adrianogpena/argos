@@ -60,6 +60,11 @@ export const reportRoutes = (app: Hono<AppEnv>, now: Clock): void => {
       vsAverage: categoryVsAverage(items, month, at),
       fixed: recurring(items, at),
       merchants: topMerchants(items, addMonths(month, -2), month),
+      merchantsByRange: {
+        month: topMerchants(items, month, month),
+        '12m': topMerchants(items, addMonths(month, -11), month),
+        year: topMerchants(items, `${month.slice(0, 4)}-01`, month),
+      },
       labels: byLabel(items, month),
       forecast: plan ? forecast(items, plan, month, at, { future: month > nowKey(at) }) : null,
       pace: projection(items, at),

@@ -888,3 +888,20 @@ details.more[open] > summary::before {
 .chart .mb.sel > rect:not(.hit) {
   fill: var(--amber-fill);
 }
+
+/* ---------- lançamentos: pílulas e ações da linha ---------- */
+.list .pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.list .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.list li.done .main {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
