@@ -53,6 +53,7 @@ if (cmd === 'fetch') {
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(60_000) });
     if (!r.ok) throw new Error(`download falhou: HTTP ${r.status}`);
+    if (Number(r.headers.get('content-length') ?? 0) > 100 * 1024 * 1024) throw new Error('zip acima de 100 MB');
     const zip = join(tmp, 'g.zip');
     writeFileSync(zip, Buffer.from(await r.arrayBuffer()));
     const x = join(tmp, 'x');

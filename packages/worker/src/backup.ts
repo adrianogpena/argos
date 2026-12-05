@@ -7,7 +7,7 @@ export const BACKUP_KEEP = 8;
 export const BACKUP_DAY = 0;
 const PAGE = 1000;
 /** Teto do gzip em memória (o Worker tem 128 MB); acima disso o job falha em vez de estourar. */
-export const MAX_GZIP_BYTES = 64 * 1024 * 1024;
+export const MAX_GZIP_BYTES = 24 * 1024 * 1024;
 
 type Db = JobContext['env']['DB'];
 

@@ -16,7 +16,7 @@ export type WorkerEnv = Env & { SITE_URL?: string; BACKUP?: BackupBucket };
 
 export type JobContext = { env: WorkerEnv; now: number; fetch: typeof fetch };
 /** O job pode devolver uma nota curta (por exemplo, o motivo de ter pulado); vai para `job_runs.note`. */
-export type Job = { name: string; run: (ctx: JobContext) => Promise<void | string> };
+export type Job = { name: string; run: (ctx: JobContext) => Promise<undefined | string> };
 export type JobResult = { name: string; ok: boolean; error?: string; note?: string };
 
 /**

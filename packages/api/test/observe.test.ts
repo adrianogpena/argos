@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { maskPath } from '../src/observe.js';
 import { harness, T0 } from './helpers.js';
 
 const rows = (d: ReturnType<typeof harness>['d']) =>
@@ -80,10 +81,19 @@ describe('contadores do dia (M13)', () => {
       token: app.token,
       body: { stationId: '9', date: '2026-12-01', priceMilli: 1500 },
     });
+    await req('/api/car/prices', { method: 'POST', token: app.token, body: {} });
     await req('/api/car/prices', { method: 'POST', token: 'ag2_errado', body: {} });
     const body = (await (await req('/api/status', { token: app.token })).json()) as Record<string, unknown>;
     expect(body.day).toBe(new Date(T0).toISOString().slice(0, 10));
     expect(body.today).toEqual({ requests: 2, writes: 1, errors4xx: 1, errors5xx: 0 });
     expect(body.jobs).toEqual([{ job: 'backup', at: 'x', ok: true, note: 'fora do dia do backup' }]);
+  });
+});
+
+describe('maskPath', () => {
+  it('troca o identificador das rotas com NIF ou chave', () => {
+    expect(maskPath('/api/merchants/999999990')).toBe('/api/merchants/:id');
+    expect(maskPath('/api/prefs/card.plan')).toBe('/api/prefs/:id');
+    expect(maskPath('/api/car/prices')).toBe('/api/car/prices');
   });
 });
