@@ -1,0 +1,102 @@
+/* Específico do v2 (shell). O restante vem de argos.css, copiado do v1. */
+.boot {
+  padding: 24px;
+}
+.pair {
+  max-width: 520px;
+  padding-top: 48px;
+}
+.pair .brand {
+  margin: 0 0 16px;
+}
+.banners {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.banners:empty {
+  display: none;
+}
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--r);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px var(--track);
+}
+.banner.bad {
+  color: var(--danger);
+  box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+h1:focus {
+  outline: none;
+}
+.mods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.mod {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+.mod h2 {
+  font-size: 18px;
+  margin: 0 0 4px;
+}
+.mod p {
+  margin: 0;
+}
+.mod:hover {
+  background: var(--tab-active);
+}
+.empty h2 {
+  font-size: 20px;
+  margin: 0 0 6px;
+}
+.monthpicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.monthpicker .num {
+  min-width: 11ch;
+  text-align: center;
+  text-transform: capitalize;
+}
+.monthpicker button[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.s0 {
+  fill: var(--cyan-fill);
+  background: var(--cyan-fill);
+}
+.s1 {
+  fill: var(--amber-fill);
+  background: var(--amber-fill);
+}
+.s2 {
+  fill: var(--ink-2);
+  background: var(--ink-2);
+}
+.s3 {
+  fill: var(--ok);
+  background: var(--ok);
+}
+@media (max-width: 700px) {
+  .mods {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+.seg button[aria-selected="true"] {
+  background: var(--tab-active);
+  color: var(--ink);
+}

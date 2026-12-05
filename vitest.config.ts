@@ -9,6 +9,7 @@ export default defineConfig({
       { test: { name: 'api', include: ['packages/api/test/**/*.test.ts'] } },
       { test: { name: 'cli', include: ['packages/cli/test/**/*.test.ts'] } },
       { test: { name: 'parity', include: ['packages/core/parity/**/*.test.ts'] } },
+      'packages/web',
     ],
   },
 });

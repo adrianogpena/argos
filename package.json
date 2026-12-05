@@ -9,8 +9,10 @@
   },
   "scripts": {
     "phone": "node tools/phone.mjs",
-    "typecheck": "tsc -b packages/core && tsc -p packages/db && tsc -p packages/migrate && tsc -p packages/api && tsc -p packages/cli && tsc -p packages/worker",
-    "test": "vitest run --project core --project db --project migrate --project api --project cli",
+    "typecheck": "tsc -b packages/core && tsc -p packages/db && tsc -p packages/migrate && tsc -p packages/api && tsc -p packages/cli && tsc -p packages/worker && npm run check -w @argos/web",
+    "test": "vitest run --project core --project db --project migrate --project api --project cli --project web",
+    "web:build": "vite build packages/web && node packages/web/scripts/size-budget.mjs",
+    "web:dev": "vite packages/web",
     "lint": "biome check packages scripts",
     "parity": "vitest run --project parity",
     "argos": "esbuild packages/cli/src/cli.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/argos.mjs && node .build/argos.mjs",
