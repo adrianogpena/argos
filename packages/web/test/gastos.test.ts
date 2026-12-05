@@ -55,7 +55,10 @@ describe('Gastos › Detalhes', () => {
   it('lista comerciantes e rótulos, com texto escapado', () => {
     const evil: ExpensesReport = {
       ...base,
-      merchants: { totalCents: 100, rows: [{ key: 'x', name: XSS, category: 'a', amountCents: 100, count: 1, share: 1 }] },
+      merchants: {
+        totalCents: 100,
+        rows: [{ key: 'x', name: XSS, category: 'a', amountCents: 100, count: 1, share: 1 }],
+      },
     };
     const { container } = render(Detalhes, { report: evil });
     expect(container.querySelector('img')).toBeNull();
