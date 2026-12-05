@@ -4,7 +4,21 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const WATCHED = ['packages/', 'scripts/', 'data/public/', '.github/'];
-const FAKE_NIF = new Set(['123456789', '999999990', '500000000', '111111111']);
+const FAKE_NIF = new Set([
+  '123456789',
+  '999999990',
+  '500000000',
+  '500000001',
+  '500000002',
+  '500000009',
+  '111111111',
+  '987654321',
+  '000000001',
+  '025600000',
+  '273840846',
+]);
+// Código de terceiros minificado (OCR) e o próprio verificador (os casos do self-test são de propósito).
+const SKIPPED = ['packages/web/public/ocr/', 'packages/web/dist/', 'scripts/check-public.mjs'];
 const FAKE_MAIL = /@example\.(com|org)$/i;
 
 const RULES = [
@@ -18,7 +32,7 @@ const RULES = [
     name: 'e-mail',
     test: (l) => [...l.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)].some((m) => !FAKE_MAIL.test(m[0])),
   },
-  { name: 'token ag2_', test: (l) => /ag2_[A-Za-z0-9_-]{20,}/.test(l) },
+  { name: 'token ag2_', test: (l) => [...l.matchAll(/ag2_[A-Za-z0-9_-]{20,}/g)].some((m) => !/ficticio/i.test(m[0])) },
   { name: 'Bearer', test: (l) => /Bearer [A-Za-z0-9]{20,}/.test(l) },
   { name: 'hex de 64', test: (l) => /\b[0-9a-fA-F]{64}\b/.test(l) },
   {
@@ -48,7 +62,7 @@ export function scanText(text, terms = []) {
 
 export function isWatched(path) {
   const p = path.replaceAll('\\', '/');
-  return WATCHED.some((w) => p.startsWith(w));
+  return WATCHED.some((w) => p.startsWith(w)) && !SKIPPED.some((s) => p.startsWith(s));
 }
 
 function selfTest() {
