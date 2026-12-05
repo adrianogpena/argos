@@ -31,7 +31,7 @@ describe('argos push/export', () => {
     const csv = ['lixo', 'IDENTIFICADOR;DATA', ...Array.from({ length: 501 }, (_, i) => `x${i};d`)].join('\n');
     const b = splitBodies('tolls', csv);
     expect(b).toHaveLength(2);
-    expect((b[1]?.csv as string).startsWith('lixo\nIDENTIFICADOR;DATA\nx500')).toBe(true);
+    expect(String(b[1]?.csv).startsWith('lixo\nIDENTIFICADOR;DATA\nx500')).toBe(true);
   });
 
   it('simula por padrão e grava com apply; exporta tudo', async () => {
