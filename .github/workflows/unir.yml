@@ -1,8 +1,7 @@
 name: Rede UNIR
 
+# Sem agendamento: o scan estoura 30 min no runner (400 de 2600 pedidos). Rodar à mão no computador (~7 min).
 on:
-  schedule:
-    - cron: '0 5 1 * *'
   workflow_dispatch:
 
 permissions:
