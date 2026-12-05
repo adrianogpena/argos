@@ -4,10 +4,21 @@ export const UPSTREAM = 'https://argos-api.adrianogpena.workers.dev';
 
 export const forward = (request: Request, fetcher: typeof fetch = fetch): Promise<Response> => {
   const url = new URL(request.url);
+  const origin = request.headers.get('origin');
+  // A defesa contra CSRF passa para cá: o Worker só aceita a própria origem, então o Origin do site não pode seguir adiante.
+  if (origin && origin !== url.origin)
+    return Promise.resolve(
+      new Response('{"ok":false,"error":{"code":"forbidden_origin","message":"origin not allowed"}}', {
+        status: 403,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  const headers = new Headers(request.headers);
+  headers.delete('origin');
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
   const init: RequestInit & { duplex?: 'half' } = {
     method: request.method,
-    headers: request.headers,
+    headers,
     redirect: 'manual',
   };
   if (hasBody) {

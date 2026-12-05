@@ -41,4 +41,32 @@ describe('proxy /api', () => {
     await forward(new Request('https://site.exemplo/api/ping'), fetcher);
     expect(seen.req?.redirect).toBe('manual');
   });
+
+  it('aceita POST do próprio site e tira o Origin antes de repassar', async () => {
+    const { seen, fetcher } = capture();
+    const res = await forward(
+      new Request('https://site.exemplo/api/pair/redeem', {
+        method: 'POST',
+        headers: { origin: 'https://site.exemplo', 'content-type': 'application/json' },
+        body: '{"code":"ABCDEFGH"}',
+      }),
+      fetcher,
+    );
+    expect(res.status).toBe(201);
+    expect(seen.req?.headers.has('origin')).toBe(false);
+  });
+
+  it('recusa Origin de outro site sem chamar a API', async () => {
+    const { seen, fetcher } = capture();
+    const res = await forward(
+      new Request('https://site.exemplo/api/fiscal-docs/qr', {
+        method: 'POST',
+        headers: { origin: 'https://outro.exemplo' },
+        body: '{}',
+      }),
+      fetcher,
+    );
+    expect(res.status).toBe(403);
+    expect(seen.req).toBeUndefined();
+  });
 });
