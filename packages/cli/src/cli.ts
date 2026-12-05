@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { listDevices, makeCode, pairDevice, revokeDevice, type Send } from './device.js';
+import { planLinks } from './link-receipts.js';
 import { exportAll, push, ROUTES, type Route } from './transfer.js';
 
 const DIR = join(homedir(), '.argos', 'v2');
@@ -26,6 +27,7 @@ const USAGE = `uso: argos device pair --scope=mcp|cli|app|admin --name=Nome [--t
      argos device code --scope=... --name=Nome   (só imprime o código de pareamento, para digitar no aparelho)
      argos device list|revoke <id> [--target=...]
      argos push ${ROUTES.join('|')} <arquivo> [--apply] [--target=...]   (simula sem --apply; tolls = CSV da Via Verde em latin1)
+     argos link-receipts   [--apply]   (preenche fiscal_doc_id dos talões; simula sem --apply)
      argos export [--out=arquivo.json] [--target=...]`;
 
 const connect = (rest: string[], scopeFile: 'admin' | 'cli') => {
@@ -85,8 +87,35 @@ const transfer = async (cmd: 'push' | 'export', rest: string[]): Promise<void> =
   for (const e of r.errors.slice(0, 20)) console.log(`  aviso: ${e}`);
 };
 
+const linkReceipts = async (rest: string[]): Promise<void> => {
+  const { token, send } = connect(rest, 'cli');
+  const all = (await exportAll(send, token)) as Record<string, never[]>;
+  const plan = planLinks(all.receipts ?? [], all.fiscal_docs ?? [], all.links ?? []);
+  const via = (v: string) => plan.matches.filter((m) => m.via === v).length;
+  const apply = rest.includes('--apply');
+  console.log(`${apply ? 'GRAVANDO' : 'Simulação (nada gravado; use --apply)'}: ${plan.matches.length} talões ligados`);
+  console.log(`  pelo gasto em comum: ${via('gasto')}; por data+total: ${via('data+total')}`);
+  console.log(
+    `  ambíguos: ${plan.ambiguous.length}; sem nota: ${plan.unmatched.length}; já ligados: ${plan.alreadyLinked}`,
+  );
+  if (!apply) return;
+  let linked = 0;
+  const skipped: string[] = [];
+  for (let i = 0; i < plan.matches.length; i += 500) {
+    const links = plan.matches.slice(i, i + 500).map((m) => ({ receiptId: m.receiptId, docId: m.docId }));
+    const r = await send('POST', '/api/receipts/fiscal-links', { token, body: { links } });
+    if (!r.ok) throw new Error(`a API respondeu ${r.status} no lote ${i / 500 + 1}`);
+    const j = (await r.json()) as { linked: number; skipped: { receiptId: string; reason: string }[] };
+    linked += j.linked;
+    skipped.push(...j.skipped.map((x) => `${x.receiptId}: ${x.reason}`));
+  }
+  console.log(`GRAVADO: ${linked} ligados, ${skipped.length} ignorados`);
+  for (const x of skipped.slice(0, 20)) console.log(`  aviso: ${x}`);
+};
+
 const main = async (): Promise<void> => {
   const [group, cmd, ...rest] = process.argv.slice(2);
+  if (group === 'link-receipts') return linkReceipts([cmd, ...rest].filter((x): x is string => !!x));
   if (group === 'push' || group === 'export')
     return transfer(
       group,

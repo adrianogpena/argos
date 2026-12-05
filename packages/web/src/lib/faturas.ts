@@ -19,6 +19,7 @@ export interface FiscalDoc {
   expNote: string | null;
   receiptId: string | null;
   nItems: number | null;
+  receiptSource?: string | null;
 }
 export interface Merchant {
   nif: string;

@@ -211,7 +211,7 @@ const undo = async (d: FiscalDoc): Promise<void> => {
   }
 };
 const askDelete = async (d: FiscalDoc): Promise<void> => {
-  if (window.confirm(`Apagar esta fatura${d.receiptId ? ' e os itens lidos' : ''}?`)) await undo(d);
+  if (window.confirm(`Apagar esta fatura${d.receiptSource === 'qr-ocr' ? ' e os itens lidos' : ''}?`)) await undo(d);
 };
 
 // Comerciante e comprador (diálogos)

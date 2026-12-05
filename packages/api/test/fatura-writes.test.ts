@@ -131,6 +131,45 @@ describe('rotas fiscal-docs', () => {
   });
 });
 
+describe('vínculo talão↔nota', () => {
+  it('liga talões a notas, ignora os já ligados e protege o talão de PDF ao refazer itens', async () => {
+    const h = harness();
+    await live(h);
+    const { token } = await h.addDevice('app');
+    const post = (path: string, body: unknown) => h.req(path, { method: 'POST', token, body });
+    const { id } = (await (await post('/api/fiscal-docs', doc)).json()) as { id: string };
+    h.d
+      .prepare(
+        "INSERT INTO receipts (id, store, date, paid_cents, source, updated_at) VALUES ('rp', 'Loja', '2026-12-05', 1000, 'pdf', 'x')",
+      )
+      .run();
+    h.d
+      .prepare(
+        "INSERT INTO receipts (id, store, date, paid_cents, source, updated_at) VALUES ('rq', 'Loja', '2026-12-05', 1000, 'pdf', 'x')",
+      )
+      .run();
+    const r = await post('/api/receipts/fiscal-links', {
+      links: [
+        { receiptId: 'rp', docId: id },
+        { receiptId: 'rq', docId: id },
+        { receiptId: 'nao', docId: id },
+      ],
+    });
+    expect(await r.json()).toMatchObject({
+      linked: 1,
+      skipped: [
+        { receiptId: 'rq', reason: 'doc_taken' },
+        { receiptId: 'nao', reason: 'receipt_not_found' },
+      ],
+    });
+    expect((await post('/api/receipts/fiscal-links', { links: [{ receiptId: 'rp', docId: id }] })).status).toBe(200);
+    expect(count(h, 'SELECT count(*) AS n FROM receipts WHERE fiscal_doc_id IS NOT NULL')).toBe(1);
+    const put = await h.req(`/api/fiscal-docs/${id}/items`, { method: 'PUT', token, body: { items } });
+    expect(put.status).toBe(409);
+    expect(count(h, "SELECT count(*) AS n FROM receipts WHERE id = 'rp'")).toBe(1);
+  });
+});
+
 describe('ferramentas de faturas', () => {
   it('receipts_import simula, grava com vínculo e não duplica', async () => {
     const h = harness();

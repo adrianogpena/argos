@@ -49,6 +49,13 @@ export const ocrItemSchema = z.object({
 });
 export const itemsSchema = z.object({ items: z.array(ocrItemSchema).min(1).max(300) });
 
+export const fiscalLinksSchema = z.object({
+  links: z
+    .array(z.object({ receiptId: z.string().min(1), docId: z.string().min(1) }))
+    .min(1)
+    .max(500),
+});
+
 export const qrSchema = z.object({ raw: z.string().min(1).max(2000) });
 
 export const fiscalDocId = (d: {
@@ -191,9 +198,15 @@ const saveItems = async (c: Ctx, now: Clock, replace: boolean) => {
     .bind(id)
     .first<DocRow>();
   if (!doc) return c.json(err('not_found', 'fiscal doc not found'), 404);
-  const own = (
-    await db.prepare('SELECT id FROM receipts WHERE fiscal_doc_id = ?').bind(id).all<{ id: string }>()
-  ).results.map((r) => r.id);
+  const linked = (
+    await db
+      .prepare('SELECT id, source FROM receipts WHERE fiscal_doc_id = ?')
+      .bind(id)
+      .all<{ id: string; source: string }>()
+  ).results;
+  if (linked.some((r) => r.source !== 'qr-ocr'))
+    return c.json(err('conflict', 'fiscal doc already has a receipt from another source'), 409);
+  const own = linked.map((r) => r.id);
   if (own.length && !replace) return c.json(err('conflict', 'fiscal doc already has items'), 409);
   const items = p.data.items.map(({ weightKg, vat, ...i }) => ({
     ...i,
@@ -249,6 +262,47 @@ export const faturaWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     c.req.method === 'GET' ? next() : requireScope(...WRITERS)(c, next),
   );
   app.use('/api/fiscal-docs/:id/items', async (c, next) => requireScope(...WRITERS)(c, next));
+  app.use('/api/receipts/fiscal-links', async (c, next) => requireScope(...WRITERS, 'cli')(c, next));
+
+  app.post('/api/receipts/fiscal-links', requireLive, async (c) => {
+    const p = fiscalLinksSchema.safeParse(await c.req.json().catch(() => null));
+    if (!p.success) return c.json(err('validation', 'invalid links'), 400);
+    const db = c.env.DB;
+    const at = new Date(now()).toISOString();
+    const stmts: Stmt[] = [];
+    const used = new Set<string>();
+    const skipped: { receiptId: string; reason: string }[] = [];
+    for (const { receiptId, docId } of p.data.links) {
+      const r = await db
+        .prepare('SELECT fiscal_doc_id AS f FROM receipts WHERE id = ?')
+        .bind(receiptId)
+        .first<{ f: string | null }>();
+      const d = await db.prepare('SELECT id FROM fiscal_docs WHERE id = ?').bind(docId).first();
+      const taken =
+        used.has(docId) ||
+        (await db.prepare('SELECT 1 AS x FROM receipts WHERE fiscal_doc_id = ?').bind(docId).first());
+      const reason = !r
+        ? 'receipt_not_found'
+        : r.f
+          ? 'receipt_linked'
+          : !d
+            ? 'doc_not_found'
+            : taken
+              ? 'doc_taken'
+              : null;
+      if (reason) {
+        skipped.push({ receiptId, reason });
+        continue;
+      }
+      used.add(docId);
+      stmts.push(
+        db.prepare('UPDATE receipts SET fiscal_doc_id = ?, updated_at = ? WHERE id = ?').bind(docId, at, receiptId),
+        audit(db, at, c.get('deviceId'), 'update', 'receipt', receiptId, { fiscalDocId: null }, { fiscalDocId: docId }),
+      );
+    }
+    if (stmts.length) await db.batch(stmts);
+    return c.json({ ok: true, linked: used.size, skipped });
+  });
 
   app.post('/api/fiscal-docs', requireLive, async (c) => {
     const p = fiscalDocSchema.safeParse(await c.req.json().catch(() => null));
