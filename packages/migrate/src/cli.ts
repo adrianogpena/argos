@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { MirrorEntry, V1Record } from './engine.js';
+import type { MirrorEntry, Row, V1Record } from './engine.js';
 import { fieldsMarkdown, runFields } from './fields.js';
+import { LEGACY_TABLES, planLegacy, type Tables } from './legacy.js';
 import { parityMarkdown, runParity, runSync, type V2Client } from './run.js';
 import { runSums, sumsMarkdown, type V2Reader } from './sums.js';
 import type { Batch } from './sync.js';
@@ -51,8 +52,17 @@ const call = async (url: string, token: string, method: string, path: string, bo
 
 const main = async (): Promise<void> => {
   const [cmd, ...flags] = process.argv.slice(2);
-  if (cmd !== 'sync' && cmd !== 'parity' && cmd !== 'sums' && cmd !== 'fields' && cmd !== 'backup-v1') {
-    console.error('uso: argos-migrate sync [--apply] [--only=colecao,colecao] | parity | sums | fields | backup-v1');
+  if (
+    cmd !== 'sync' &&
+    cmd !== 'parity' &&
+    cmd !== 'sums' &&
+    cmd !== 'fields' &&
+    cmd !== 'backup-v1' &&
+    cmd !== 'export-legacy'
+  ) {
+    console.error(
+      'uso: argos-migrate sync [--apply] [--only=colecao,colecao] | parity | sums | fields | backup-v1 | export-legacy [--apply]',
+    );
     process.exit(2);
   }
   const v1env = { ...readEnv(join(homedir(), '.argos-vault.env')), ...process.env };
@@ -108,21 +118,42 @@ const main = async (): Promise<void> => {
     console.log(JSON.stringify({ ...rep, mode: apply ? 'aplicado' : 'dry-run (use --apply para enviar)' }, null, 2));
     return;
   }
+  const readTable = async (name: string): Promise<Record<string, unknown>[]> => {
+    const rows: Record<string, unknown>[] = [];
+    let after = 0;
+    for (;;) {
+      const r = (await call(v2Url, v2Token, 'GET', `/api/export?table=${name}&limit=1000&after=${after}`)) as {
+        items: Record<string, unknown>[];
+        next: number | null;
+      };
+      rows.push(...r.items);
+      if (r.next === null) return rows;
+      after = r.next;
+    }
+  };
+  if (cmd === 'export-legacy') {
+    const apply = flags.includes('--apply');
+    const tables: Tables = {};
+    for (const name of LEGACY_TABLES) tables[name] = (await readTable(name)) as Row[];
+    const plan = planLegacy(data, tables, Date.now());
+    console.log(JSON.stringify({ summary: plan.summary, mode: apply ? 'aplicado' : 'dry-run (use --apply)' }, null, 2));
+    if (!apply) return;
+    for (const b of plan.batches) {
+      for (let i = 0; i < b.upsert.length; i += 500) {
+        const items = b.upsert.slice(i, i + 500);
+        await call(v1Url, v1Token, 'POST', `/v1/c/${encodeURIComponent(b.collection)}`, { items });
+        console.error(`${b.collection}: +${items.length}`);
+      }
+      for (const id of b.remove) {
+        await call(v1Url, v1Token, 'DELETE', `/v1/c/${encodeURIComponent(b.collection)}/${encodeURIComponent(id)}`);
+      }
+      if (b.remove.length) console.error(`${b.collection}: -${b.remove.length}`);
+    }
+    return;
+  }
   if (cmd === 'sums' || cmd === 'fields') {
     const reader: V2Reader = {
-      table: async (name) => {
-        const rows: Record<string, unknown>[] = [];
-        let after = 0;
-        for (;;) {
-          const r = (await call(v2Url, v2Token, 'GET', `/api/export?table=${name}&limit=1000&after=${after}`)) as {
-            items: Record<string, unknown>[];
-            next: number | null;
-          };
-          rows.push(...r.items);
-          if (r.next === null) return rows;
-          after = r.next;
-        }
-      },
+      table: readTable,
       monthly: async () =>
         (
           (await call(v2Url, v2Token, 'GET', '/api/reports/expenses')) as {
