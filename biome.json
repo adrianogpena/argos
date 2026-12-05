@@ -1,5 +1,5 @@
 {
-  "files": { "includes": ["packages/**", "scripts/**", "!**/dist", "!**/node_modules", "!packages/web/public", "!packages/web/**/*.svelte"] },
+  "files": { "includes": ["packages/**", "scripts/**", "functions/**", "!**/dist", "!**/node_modules", "!packages/web/public", "!packages/web/**/*.svelte"] },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "single" } },
   "linter": { "enabled": true, "rules": { "preset": "recommended" } },
