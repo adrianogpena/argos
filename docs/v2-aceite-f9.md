@@ -53,4 +53,4 @@ Dados dos testes são fictícios. Nenhuma Action, migração ou Cron foi aplicad
 
 ## Resultado
 
-(preenchido no fim da sessão)
+typecheck limpo; biome 0 erros (14 avisos de CSS); 622 testes (83 arquivos); parity 99 verdes; web:build dentro do orçamento; e2e msedge 31/31 em 3 execuções seguidas. Revisão (`code-audit`): 7 achados, 5 corrigidos (auditoria sem NIF no caminho, teto do backup em 24 MB, 401 fora dos contadores, limites nas Actions e no download do zip); o 3º (workflows só na `v2`) e o 7º (`net.json` lido por inteiro todo dia) ficam abertos.
