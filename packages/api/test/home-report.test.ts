@@ -24,6 +24,8 @@ describe('GET /api/reports/home', () => {
     expect(j.daily.days).toBe(4);
     expect(j.daily.totals).toEqual([1000, 0, 2000, 0]);
     expect(j.tank).toMatchObject({ level: 50, range: 300 });
+    expect(j.prevTotalCents).toBe(3000);
+    expect(j.car).toMatchObject({ lastOdo: 1000, avgLPer100: null });
   });
 
   it('sem dados devolve zeros', async () => {

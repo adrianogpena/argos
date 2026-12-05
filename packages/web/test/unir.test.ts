@@ -49,10 +49,11 @@ const stopData = (id: string) => {
     horarios,
   };
 };
-const unirFetch = vi.fn(async (url: string) => {
+const okFetch = async (url: string) => {
   const id = decodeURIComponent(/id=([^&]+)/.exec(String(url))?.[1] ?? '');
   return new Response(JSON.stringify(stopData(id)));
-});
+};
+const unirFetch = vi.fn(okFetch);
 
 const setup = () => ({ ...emptySetup(), unirStops: ['vng:101', 'vng:102'], stopNames: { 'vng:101': 'Casa Exemplo' } });
 
@@ -61,7 +62,8 @@ beforeEach(async () => {
   calls.length = 0;
   netRecordsOut = [];
   netFails = false;
-  unirFetch.mockClear();
+  unirFetch.mockReset();
+  unirFetch.mockImplementation(okFetch);
   vi.stubGlobal('fetch', unirFetch);
 });
 
@@ -160,5 +162,33 @@ describe('Transporte › tela Unir (T-13..T-20)', () => {
     render(Unir, { setup: setup() });
     expect(await screen.findByText('Não consegui carregar os horários da UNIR')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+  });
+});
+
+describe('Transporte › linha UNIR salva (T-13)', () => {
+  it('lista as viagens do dia com viagem, chegada e apelido, e renomeia a paragem', async () => {
+    const { default: LinhaUnir } = await import('../src/routes/transporte/LinhaUnir.svelte');
+    const line = {
+      key: 'u',
+      kind: 'unir',
+      short: 'U',
+      name: 'Casa para Trabalho Exemplo',
+      arrive: 'trabalho',
+      routes: [{ from: 'vng:101', to: ['vng:102'] }],
+    };
+    const s = setup();
+    const saved = vi.fn();
+    render(LinhaUnir, { line: line as never, setup: s, interval: 30, onsave: saved, onremove: () => {} });
+    await waitFor(() => expect(document.querySelectorAll('.bus').length).toBeGreaterThan(0));
+    expect(document.body.textContent).toContain('10 min de viagem');
+    expect(document.body.textContent).toMatch(/trabalho \d\d:\d\d/);
+    expect(document.body.textContent).toContain('Casa para Trabalho Exemplo');
+    await fireEvent.click(screen.getByRole('button', { name: 'Casa Exemplo' }));
+    await fireEvent.input(screen.getByPlaceholderText('vazio = nome oficial da UNIR'), {
+      target: { value: 'Minha rua' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar apelido' }));
+    expect(s.stopNames['vng:101']).toBe('Minha rua');
+    expect(saved).toHaveBeenCalled();
   });
 });

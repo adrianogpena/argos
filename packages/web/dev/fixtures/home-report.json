@@ -1,0 +1,42 @@
+{
+  "ok": true,
+  "month": "2026-12",
+  "totalCents": 7750,
+  "prevTotalCents": 20000,
+  "delta": -0.6125,
+  "fallback": false,
+  "reminders": [
+    {
+      "kind": "Revisão Exemplo",
+      "state": "overdue",
+      "kmLeft": -300,
+      "daysLeft": null
+    },
+    {
+      "kind": "Seguro Exemplo",
+      "state": "soon",
+      "kmLeft": null,
+      "daysLeft": 12
+    }
+  ],
+  "pendingReview": 3,
+  "daily": {
+    "days": 5,
+    "totals": [2500, 0, 1250, 4000, 0],
+    "chart": {},
+    "avgCents": 1550,
+    "maxCents": 4000,
+    "daysWithSpend": 3
+  },
+  "tank": {
+    "level": 60,
+    "date": "2026-12-02",
+    "liters": 27,
+    "range": 380
+  },
+  "car": {
+    "lastOdo": 123456,
+    "avgLPer100": 6.2,
+    "lastConsumption": null
+  }
+}

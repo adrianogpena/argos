@@ -1,4 +1,4 @@
-import { consumption } from '@argos/core/car';
+import { summary as carSummary, consumption } from '@argos/core/car';
 import { chartPoints, dailyTotals, daysShown, homeSummary, lastTank } from '@argos/core/home';
 import {
   addMonths,
@@ -9,6 +9,7 @@ import {
   categoryVsAverage,
   forecast,
   monthly,
+  monthTotal,
   needByMonth,
   needSplit,
   nowKey,
@@ -94,6 +95,7 @@ export const reportRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     return c.json({
       ok: true,
       ...summary,
+      prevTotalCents: monthTotal(items, addMonths(summary.month, -1)),
       pendingReview: pending?.n ?? 0,
       daily: {
         days,
@@ -104,7 +106,11 @@ export const reportRoutes = (app: Hono<AppEnv>, now: Clock): void => {
         daysWithSpend: spent.length,
       },
       tank: lastTank(fuels, statuses),
-      car: { lastConsumption: cons.length ? cons[cons.length - 1] : null },
+      car: {
+        lastOdo: carSummary(fuels, services, statuses).lastOdo,
+        avgLPer100: carSummary(fuels, services, statuses).avgLPer100,
+        lastConsumption: cons.length ? cons[cons.length - 1] : null,
+      },
     });
   });
 };

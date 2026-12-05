@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 const setup = JSON.parse(readFileSync(new URL('./fixtures/bus-setup.json', import.meta.url), 'utf8'));
+const homeReport = JSON.parse(readFileSync(new URL('./fixtures/home-report.json', import.meta.url), 'utf8'));
 const stcp = JSON.parse(readFileSync(new URL('./fixtures/stcp.json', import.meta.url), 'utf8'));
 const stcpCalls = { n: 0 };
 let pref = { value: setup, rev: 1 };
@@ -13,6 +14,7 @@ const reply = (send, res, status, body) => {
 /** Configuração dos ônibus (prefs bus.setup) e a rede UNIR (vazia: sem ≈ nem percursos além dos diretos). */
 export const transport = (req, res, url, live, readBody, send) => {
   const p = url.pathname;
+  if (p === '/api/reports/home') return reply(send, res, 200, homeReport);
   if (p === '/api/unir-net') return reply(send, res, 200, { records: [] });
   const s = /^\/api\/stcp\/(.*)$/.exec(p)?.[1];
   if (s !== undefined) {

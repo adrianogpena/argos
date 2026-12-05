@@ -118,7 +118,7 @@ describe('Transporte › adicionar linha (T-12)', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Adicionar linha' }));
     await waitFor(() => expect(added).toHaveLength(1));
     expect(added[0]).toMatchObject({ short: 'EX9', color: '#F5D24C', activeDir: 0 });
-    expect((added[0]?.dirs as { name: string; myStop: null; stops: unknown[] }[])[0]).toMatchObject({
+    expect(((added[0] as BusLine).dirs as { name: string; myStop: null; stops: unknown[] }[])[0]).toMatchObject({
       name: 'Rua Dois',
       myStop: null,
     });

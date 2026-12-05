@@ -101,7 +101,8 @@ export const loadSetup = async (): Promise<BusSetup> => {
   // Ao vivo, o servidor manda. Em espelho ele é só leitura: a cópia editada neste aparelho vale, e o servidor só semeia a primeira.
   const pick = session.mode === 'live' ? (server ?? local) : (local ?? server);
   const v = normalizeSetup(pick);
-  if (pick && pick === server) await kvSet(SETUP_KEY, v).catch(() => undefined);
+  // Só o servidor ao vivo vira cópia local; em espelho o espelho continua valendo até a primeira edição neste aparelho.
+  if (session.mode === 'live' && pick && pick === server) await kvSet(SETUP_KEY, v).catch(() => undefined);
   return v;
 };
 
