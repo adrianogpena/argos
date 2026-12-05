@@ -69,7 +69,7 @@ const cmp = $derived(pv.data && pv.data.b === month && pv.data.totalACents ? pv.
     <h2>Por loja</h2>
     <ul class="list">
       {#each report.stores as s (s.store)}
-        <li><span class="main">{s.store}<span class="sub"> {s.n} talões{s.savingsCents ? ` · poupou ${eur(s.savingsCents)}` : ''}</span></span><span class="num">{eur(s.paidCents)}</span></li>
+        <li><div class="main">{s.store}<div class="sub">{s.n} talões{s.savingsCents ? ` · poupou ${eur(s.savingsCents)}` : ''}</div></div><span class="num">{eur(s.paidCents)}</span></li>
       {/each}
     </ul>
   </div>
