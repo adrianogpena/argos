@@ -1,0 +1,85 @@
+{
+  "ok": true,
+  "items": [
+    {
+      "stmt": "2026-10",
+      "n": 1,
+      "issue": "2026-10-05",
+      "payDate": "2026-11-27",
+      "optionPctBp": 1500,
+      "tanBp": 1990,
+      "limitCents": 300000,
+      "minDueCents": 4500,
+      "prevBalanceCents": 160000,
+      "creditsCents": 40000,
+      "debitsCents": 30000,
+      "balanceCents": 150000,
+      "paid": {
+        "capitalCents": 30000,
+        "interestCents": 5000,
+        "stampCents": 700,
+        "feesCents": 300,
+        "totalCents": 36000
+      },
+      "paidFractioned": null,
+      "next": {
+        "total": {
+          "capitalCents": 17500,
+          "interestCents": 4000,
+          "stampCents": 550,
+          "feesCents": 450,
+          "totalCents": 22500
+        }
+      },
+      "plans": [
+        {
+          "interestCents": 4000,
+          "stampCents": 550
+        }
+      ],
+      "nLines": 10,
+      "check": null,
+      "status": "validated"
+    },
+    {
+      "stmt": "2026-09",
+      "n": 1,
+      "issue": "2026-09-05",
+      "payDate": "2026-10-27",
+      "optionPctBp": 1500,
+      "tanBp": 1990,
+      "limitCents": 300000,
+      "minDueCents": 4800,
+      "prevBalanceCents": 165000,
+      "creditsCents": 37000,
+      "debitsCents": 32000,
+      "balanceCents": 160000,
+      "paid": {
+        "capitalCents": 30000,
+        "interestCents": 5000,
+        "stampCents": 700,
+        "feesCents": 300,
+        "totalCents": 36000
+      },
+      "paidFractioned": null,
+      "next": {
+        "total": {
+          "capitalCents": 19000,
+          "interestCents": 4000,
+          "stampCents": 550,
+          "feesCents": 450,
+          "totalCents": 24000
+        }
+      },
+      "plans": [
+        {
+          "interestCents": 4000,
+          "stampCents": 550
+        }
+      ],
+      "nLines": 10,
+      "check": null,
+      "status": "validated"
+    }
+  ]
+}

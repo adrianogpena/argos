@@ -1,0 +1,480 @@
+{
+  "ok": true,
+  "month": "2026-12",
+  "monthly": [
+    {
+      "month": "2026-01",
+      "total": 182000
+    },
+    {
+      "month": "2026-02",
+      "total": 175500
+    },
+    {
+      "month": "2026-03",
+      "total": 190200
+    },
+    {
+      "month": "2026-04",
+      "total": 168000
+    },
+    {
+      "month": "2026-05",
+      "total": 201300
+    },
+    {
+      "month": "2026-06",
+      "total": 177700
+    },
+    {
+      "month": "2026-07",
+      "total": 210400
+    },
+    {
+      "month": "2026-08",
+      "total": 183900
+    },
+    {
+      "month": "2026-09",
+      "total": 172600
+    },
+    {
+      "month": "2026-10",
+      "total": 195000
+    },
+    {
+      "month": "2026-11",
+      "total": 188800
+    },
+    {
+      "month": "2026-12",
+      "total": 0
+    }
+  ],
+  "byCategory": [
+    {
+      "category": "Casa",
+      "amountCents": 90000,
+      "share": 0.44
+    },
+    {
+      "category": "Mercado",
+      "amountCents": 60000,
+      "share": 0.29
+    },
+    {
+      "category": "Lazer",
+      "amountCents": 54100,
+      "share": 0.27
+    }
+  ],
+  "need": {
+    "essential": 122000,
+    "flexible": 60000,
+    "none": 22100
+  },
+  "needByMonth": [
+    {
+      "month": "2026-01",
+      "essential": 109200,
+      "flexible": 54600,
+      "none": 18200
+    },
+    {
+      "month": "2026-02",
+      "essential": 105300,
+      "flexible": 52650,
+      "none": 17550
+    },
+    {
+      "month": "2026-03",
+      "essential": 114120,
+      "flexible": 57060,
+      "none": 19020
+    },
+    {
+      "month": "2026-04",
+      "essential": 100800,
+      "flexible": 50400,
+      "none": 16800
+    },
+    {
+      "month": "2026-05",
+      "essential": 120780,
+      "flexible": 60390,
+      "none": 20130
+    },
+    {
+      "month": "2026-06",
+      "essential": 106620,
+      "flexible": 53310,
+      "none": 17770
+    },
+    {
+      "month": "2026-07",
+      "essential": 126240,
+      "flexible": 63120,
+      "none": 21040
+    },
+    {
+      "month": "2026-08",
+      "essential": 110340,
+      "flexible": 55170,
+      "none": 18390
+    },
+    {
+      "month": "2026-09",
+      "essential": 103560,
+      "flexible": 51780,
+      "none": 17260
+    },
+    {
+      "month": "2026-10",
+      "essential": 117000,
+      "flexible": 58500,
+      "none": 19500
+    },
+    {
+      "month": "2026-11",
+      "essential": 113280,
+      "flexible": 56640,
+      "none": 18880
+    },
+    {
+      "month": "2026-12",
+      "essential": 122460,
+      "flexible": 61230,
+      "none": 20410
+    }
+  ],
+  "vsAverage": [
+    {
+      "category": "Mercado",
+      "amountCents": 60000,
+      "avgCents": 52000,
+      "diffCents": 8000
+    },
+    {
+      "category": "Lazer",
+      "amountCents": 54100,
+      "avgCents": 60000,
+      "diffCents": -5900
+    }
+  ],
+  "fixed": [
+    {
+      "key": "k1",
+      "name": "Aluguel Exemplo",
+      "category": "Casa",
+      "label": "",
+      "need": "essential",
+      "amountCents": 65000,
+      "months": 6,
+      "day": 1
+    },
+    {
+      "key": "k2",
+      "name": "Internet Exemplo",
+      "category": "Casa",
+      "label": "",
+      "need": "essential",
+      "amountCents": 3500,
+      "months": 6,
+      "day": 12
+    }
+  ],
+  "merchants": {
+    "totalCents": 204100,
+    "rows": [
+      {
+        "key": "m1",
+        "name": "Mercado Exemplo",
+        "category": "Mercado",
+        "amountCents": 48000,
+        "count": 9,
+        "share": 0.23
+      },
+      {
+        "key": "m2",
+        "name": "Praça Exemplo",
+        "category": "Lazer",
+        "amountCents": 21000,
+        "count": 4,
+        "share": 0.1
+      }
+    ]
+  },
+  "labels": [
+    {
+      "category": "Mercado",
+      "amountCents": 60000,
+      "labels": [
+        {
+          "label": "",
+          "amountCents": 40000
+        },
+        {
+          "label": "Padaria",
+          "amountCents": 20000
+        }
+      ]
+    }
+  ],
+  "forecast": {
+    "month": "2026-12",
+    "isCurrent": false,
+    "income": {
+      "date": "2026-12-26",
+      "amountCents": 230000,
+      "double": true
+    },
+    "receivedCents": 0,
+    "incomePendingCents": 230000,
+    "rows": [
+      {
+        "key": "k1",
+        "name": "Aluguel Exemplo",
+        "category": "Casa",
+        "label": "",
+        "need": "essential",
+        "amountCents": 65000,
+        "months": 6,
+        "day": 1,
+        "date": "2026-12-01",
+        "done": false
+      },
+      {
+        "key": "k2",
+        "name": "Internet Exemplo",
+        "category": "Casa",
+        "label": "",
+        "need": "essential",
+        "amountCents": 3500,
+        "months": 6,
+        "day": 12,
+        "date": "2026-12-12",
+        "done": false
+      }
+    ],
+    "fixedTotalCents": 68500,
+    "freeCents": 161500,
+    "variableCents": 90000,
+    "afterVariableCents": 71500
+  },
+  "pace": null,
+  "balance": {
+    "rows": [
+      {
+        "month": "2026-01",
+        "earnedCents": 230000,
+        "spentCents": 182000,
+        "balanceCents": 48000,
+        "saved": 0.20869565217391303,
+        "kinds": [
+          {
+            "kind": "salary",
+            "amountCents": 200000
+          },
+          {
+            "kind": "coverflex",
+            "amountCents": 30000
+          }
+        ]
+      },
+      {
+        "month": "2026-02",
+        "earnedCents": 230000,
+        "spentCents": 175500,
+        "balanceCents": 54500,
+        "saved": 0.23695652173913043,
+        "kinds": [
+          {
+            "kind": "salary",
+            "amountCents": 200000
+          },
+          {
+            "kind": "coverflex",
+            "amountCents": 30000
+          }
+        ]
+      },
+      {
+        "month": "2026-03",
+        "earnedCents": 230000,
+        "spentCents": 190200,
+        "balanceCents": 39800,
+        "saved": 0.17304347826086958,
+        "kinds": [
+          {
+            "kind": "salary",
+            "amountCents": 200000
+          },
+          {
+            "kind": "coverflex",
+            "amountCents": 30000
+          }
+        ]
+      },
+      {
+        "month": "2026-04",
+        "earnedCents": 230000,
+        "spentCents": 168000,
+        "balanceCents": 62000,
+        "saved": 0.26956521739130435,
+        "kinds": [
+          {
+            "kind": "salary",
+            "amountCents": 200000
+          },
+          {
+            "kind": "coverflex",
+            "amountCents": 30000
+          }
+        ]
+      },
+      {
+        "month": "2026-05",
+        "earnedCents": 230000,
+        "spentCents": 201300,
+        "balanceCents": 28700,
+        "saved": 0.12478260869565218,
+        "kinds": [
+          {
+            "kind": "salary",
+            "amountCents": 200000
+          },
+          {
+            "kind": "coverflex",
+            "amountCents": 30000
+          }
+        ]
+      },
+      {
+        "month": "2026-06",
+        "earnedCents": 230000,
+        "spentCents": 177700,
+        "balanceCents": 52300,
+        "saved": 0.2273913043478261,
+        "kinds": [
+          {
+            "kind": "salary",
+            "amountCents": 200000
+          },
+          {
+            "kind": "coverflex",
+            "amountCents": 30000
+          }
+        ]
+      },
+      {
+        "month": "2026-07",
+        "earnedCents": 230000,
+        "spentCents": 210400,
+        "balanceCents": 19600,
+        "saved": 0.08521739130434783,
+        "kinds": [
+          {
+            "kind": "salary",
+            "amountCents": 200000
+          },
+          {
+            "kind": "coverflex",
+            "amountCents": 30000
+          }
+        ]
+      },
+      {
+        "month": "2026-08",
+        "earnedCents": 230000,
+        "spentCents": 183900,
+        "balanceCents": 46100,
+        "saved": 0.20043478260869566,
+        "kinds": [
+          {
+            "kind": "salary",
+            "amountCents": 200000
+          },
+          {
+            "kind": "coverflex",
+            "amountCents": 30000
+          }
+        ]
+      },
+      {
+        "month": "2026-09",
+        "earnedCents": 230000,
+        "spentCents": 172600,
+        "balanceCents": 57400,
+        "saved": 0.24956521739130436,
+        "kinds": [
+          {
+            "kind": "salary",
+            "amountCents": 200000
+          },
+          {
+            "kind": "coverflex",
+            "amountCents": 30000
+          }
+        ]
+      },
+      {
+        "month": "2026-10",
+        "earnedCents": 230000,
+        "spentCents": 195000,
+        "balanceCents": 35000,
+        "saved": 0.15217391304347827,
+        "kinds": [
+          {
+            "kind": "salary",
+            "amountCents": 200000
+          },
+          {
+            "kind": "coverflex",
+            "amountCents": 30000
+          }
+        ]
+      },
+      {
+        "month": "2026-11",
+        "earnedCents": 230000,
+        "spentCents": 188800,
+        "balanceCents": 41200,
+        "saved": 0.1791304347826087,
+        "kinds": [
+          {
+            "kind": "salary",
+            "amountCents": 200000
+          },
+          {
+            "kind": "coverflex",
+            "amountCents": 30000
+          }
+        ]
+      },
+      {
+        "month": "2026-12",
+        "earnedCents": 230000,
+        "spentCents": 204100,
+        "balanceCents": 25900,
+        "saved": 0.1126086956521739,
+        "kinds": [
+          {
+            "kind": "salary",
+            "amountCents": 200000
+          },
+          {
+            "kind": "coverflex",
+            "amountCents": 30000
+          }
+        ]
+      }
+    ],
+    "summary": {
+      "earnedCents": 2760000,
+      "spentCents": 2249500,
+      "balanceCents": 510500,
+      "saved": 12,
+      "over": 0
+    }
+  }
+}

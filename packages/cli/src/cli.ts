@@ -1,0 +1,126 @@
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { listDevices, pairDevice, revokeDevice, type Send } from './device.js';
+import { exportAll, push, ROUTES, type Route } from './transfer.js';
+
+const DIR = join(homedir(), '.argos', 'v2');
+const SCOPES = ['app', 'mcp', 'cli', 'admin'];
+const TARGETS: Record<string, string> = { ensaio: 'cli.env', prod: 'cli.prod.env' };
+
+const readEnv = (file: string): Record<string, string> => {
+  const out: Record<string, string> = {};
+  try {
+    for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+      if (m) out[m[1] as string] = m[2] as string;
+    }
+  } catch {}
+  return out;
+};
+
+const flag = (flags: string[], name: string): string | undefined =>
+  flags.find((f) => f.startsWith(`--${name}=`))?.slice(name.length + 3);
+
+const USAGE = `uso: argos device pair --scope=mcp|cli|app|admin --name=Nome [--target=prod|ensaio]
+     argos device list|revoke <id> [--target=...]
+     argos push ${ROUTES.join('|')} <arquivo> [--apply] [--target=...]   (simula sem --apply; tolls = CSV da Via Verde em latin1)
+     argos export [--out=arquivo.json] [--target=...]`;
+
+const connect = (rest: string[], scopeFile: 'admin' | 'cli') => {
+  const target = flag(rest, 'target') ?? 'prod';
+  const file = TARGETS[target];
+  if (!file) throw new Error('--target deve ser prod ou ensaio');
+  const own = join(DIR, `${target}.${scopeFile}.env`);
+  const env = { ...readEnv(scopeFile === 'cli' ? own : join(DIR, file)), ...process.env };
+  const fileEnv = scopeFile === 'cli' ? readEnv(own) : {};
+  const url = (fileEnv.V2_URL ?? env.V2_URL ?? '').replace(/\/$/, '');
+  if (!/^https:\/\//.test(url) && !/^http:\/\/localhost(:\d+)?$/.test(url))
+    throw new Error('V2_URL ausente ou sem https://');
+  const token = fileEnv.V2_TOKEN ?? env.V2_TOKEN;
+  if (!token)
+    throw new Error(
+      `V2_TOKEN ausente (${scopeFile === 'cli' ? own : file}); rode: argos device pair --scope=cli --name=...`,
+    );
+  const send: Send = (method, path, init) =>
+    fetch(url + path, {
+      method,
+      headers: {
+        ...(init?.token ? { authorization: `Bearer ${init.token}` } : {}),
+        ...(init?.body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(init?.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+    });
+  return { target, url, token, send };
+};
+
+const transfer = async (cmd: 'push' | 'export', rest: string[]): Promise<void> => {
+  const { token, send } = connect(rest, 'cli');
+  const pos = rest.filter((a) => !a.startsWith('--'));
+  if (cmd === 'export') {
+    const out = flag(rest, 'out') ?? `argos-export-${new Date().toISOString().slice(0, 10)}.json`;
+    const all = await exportAll(send, token);
+    writeFileSync(out, JSON.stringify(all));
+    console.log(
+      `exportado para ${out}: ${Object.entries(all)
+        .map(([t, r]) => `${t}=${r.length}`)
+        .join(' ')}`,
+    );
+    return;
+  }
+  const route = pos[0] as Route;
+  const path = pos[1];
+  if (!ROUTES.includes(route) || !path) throw new Error(`informe a rota (${ROUTES.join('|')}) e o arquivo`);
+  const text = readFileSync(path, route === 'tolls' ? 'latin1' : 'utf8');
+  const apply = rest.includes('--apply');
+  const r = await push(send, token, route, text, apply, (i, n) =>
+    process.stderr.write(
+      `lote ${i}/${n}
+`,
+    ),
+  );
+  console.log(`${apply ? 'GRAVADO' : 'Simulação (nada gravado; use --apply)'}: ${r.batches} lote(s)`);
+  for (const [k, v] of Object.entries(r.counts)) console.log(`  ${k}: ${v}`);
+  for (const e of r.errors.slice(0, 20)) console.log(`  aviso: ${e}`);
+};
+
+const main = async (): Promise<void> => {
+  const [group, cmd, ...rest] = process.argv.slice(2);
+  if (group === 'push' || group === 'export')
+    return transfer(
+      group,
+      [cmd, ...rest].filter((x): x is string => !!x),
+    );
+  if (group !== 'device' || !['pair', 'list', 'revoke'].includes(cmd ?? '')) {
+    console.error(USAGE);
+    process.exit(2);
+  }
+  const { target, url, token: admin, send } = connect(rest, 'admin');
+
+  if (cmd === 'pair') {
+    const scope = flag(rest, 'scope') ?? '';
+    const name = flag(rest, 'name') ?? '';
+    if (!SCOPES.includes(scope) || !name) throw new Error('informe --scope=app|mcp|cli|admin e --name=Nome');
+    const p = await pairDevice(send, admin, name, scope);
+    mkdirSync(DIR, { recursive: true });
+    const out = join(DIR, `${target}.${scope}.env`);
+    writeFileSync(out, `V2_URL=${url}\nV2_TOKEN=${p.token}\n`);
+    try {
+      chmodSync(out, 0o600);
+    } catch {}
+    console.log(`aparelho ${p.deviceId} (${p.scope}) pareado; token gravado em ${out} (não exibido)`);
+  } else if (cmd === 'list') {
+    for (const d of await listDevices(send, admin))
+      console.log(`${d.id}\t${d.scope}\t${d.name}\t${d.revokedAt ? 'revogado' : (d.lastSeenAt ?? 'nunca visto')}`);
+  } else {
+    const id = rest.find((a) => !a.startsWith('--'));
+    if (!id) throw new Error('informe o id do aparelho');
+    await revokeDevice(send, admin, id);
+    console.log('revogado');
+  }
+};
+
+main().catch((e: unknown) => {
+  console.error(`erro: ${e instanceof Error ? e.message : 'falhou'}`);
+  process.exit(1);
+});

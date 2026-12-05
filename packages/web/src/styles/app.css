@@ -1,0 +1,212 @@
+/* Específico do v2 (shell). O restante vem de argos.css, copiado do v1. */
+.boot {
+  padding: 24px;
+}
+.pair {
+  max-width: 520px;
+  padding-top: 48px;
+}
+.pair .brand {
+  margin: 0 0 16px;
+}
+.banners {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.banners:empty {
+  display: none;
+}
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--r);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px var(--track);
+}
+.banner.bad {
+  color: var(--danger);
+  box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+h1:focus {
+  outline: none;
+}
+.mods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.mod {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+.mod h2 {
+  font-size: 18px;
+  margin: 0 0 4px;
+}
+.mod p {
+  margin: 0;
+}
+.mod:hover {
+  background: var(--tab-active);
+}
+.empty h2 {
+  font-size: 20px;
+  margin: 0 0 6px;
+}
+.monthpicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.monthpicker .num {
+  min-width: 11ch;
+  text-align: center;
+  text-transform: capitalize;
+}
+.monthpicker button[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.s0 {
+  fill: var(--cyan-fill);
+  background: var(--cyan-fill);
+}
+.s1 {
+  fill: var(--amber-fill);
+  background: var(--amber-fill);
+}
+.s2 {
+  fill: var(--ink-2);
+  background: var(--ink-2);
+}
+.s3 {
+  fill: var(--ok);
+  background: var(--ok);
+}
+@media (max-width: 700px) {
+  .mods {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+.seg button[aria-selected="true"] {
+  background: var(--tab-active);
+  color: var(--ink);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.tag,
+.priv {
+  color: var(--ink-2);
+  margin: 0;
+}
+.fh {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+.fh .num {
+  white-space: nowrap;
+}
+.scan {
+  position: relative;
+}
+.scan video {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  border-radius: 8px;
+  background: #000;
+}
+.hud {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  text-align: center;
+  background: #101316e6;
+  color: #ece9e2;
+}
+.hud.ok {
+  color: #5bd68a;
+  box-shadow: inset 0 0 0 1.5px #5bd68a;
+}
+.hud.bad {
+  color: #ff7a70;
+  box-shadow: inset 0 0 0 1.5px #ff7a70;
+}
+.pill.rev {
+  background: transparent;
+  color: var(--amber);
+  box-shadow: inset 0 0 0 1.5px var(--amber);
+}
+.found {
+  box-shadow:
+    inset 0 3px 0 var(--amber-fill),
+    var(--panel-shadow);
+}
+.items {
+  margin: 0;
+  padding: 0;
+  max-height: 42vh;
+  overflow: auto;
+}
+.it {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--track);
+  list-style: none;
+}
+.it:first-child {
+  border-top: 0;
+}
+.it input {
+  min-width: 0;
+  width: 100%;
+  padding: 9px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--track);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.it .n {
+  grid-column: 1 / -1;
+}
+.it.sus input {
+  border-color: var(--danger);
+}
+.it .sub {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.it .c12 {
+  grid-column: 1 / 3;
+}
+.it .c3 {
+  grid-column: 3;
+}
+.it button {
+  padding: 6px;
+}
+.moneynav {
+  margin: 0 0 4px;
+}

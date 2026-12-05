@@ -12,3 +12,7 @@ Os emails de fatura do Pingo Doce (`facturaelectronica@pingodoce.pt`) e do Inter
 
 Faturas do Portal das Finanças já gravadas no cofre: `qr-merchants` (NIF → nome e categoria) e a coleção `efatura` (id `NIF-ATCUD`, ou NIF + número quando a fatura não tem ATCUD; `expenseId` = lançamento de Gastos de mesmo valor, 0 a 5 dias, ou até 45 dias se o texto do banco citar o emitente). Os dados locais (`~/.argos/efatura/`) e o script `tools/efatura.mjs` foram apagados. `lib/efatura.js` (`matchInvoices`) continua porque `lib/coverflex.js` o usa. Leitura e regras do site: biblioteca `projects/argos/efatura-source.md`. Extrato do vale de refeição (Coverflex): as 356 compras já estão em `expenses` e as faturas ligáveis já foram ligadas (conferido no cofre em 2026-11-28); `tools/coverflex.mjs` lia o `plan.json` apagado e só serve de base se for preciso refazer. As 868 faturas sem `expenseId` (dinheiro, compra de outra pessoa) ficam assim. Detalhes pessoais desta importação ficam só na biblioteca, nunca aqui.
 
+
+## No Argos v2
+
+A tela `/faturas` do v2 (QR por câmera ou foto, itens do talão por OCR local, aba Mercado) e o rastreio linha a linha estão em `docs/v2-aceite-f6.md`.

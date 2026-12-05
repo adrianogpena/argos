@@ -1,0 +1,45 @@
+import type { Component } from 'svelte';
+
+export type Tab = 'inicio' | 'transporte' | 'carro' | 'gastos' | 'saude';
+
+export interface RouteDef {
+  pattern: string;
+  tab: Tab | null;
+  title: string;
+  load: () => Promise<{ default: Component<Record<string, never>> }>;
+}
+
+export const TABS: { tab: Tab; label: string; href: string }[] = [
+  { tab: 'inicio', label: 'Início', href: '/' },
+  { tab: 'transporte', label: 'Transporte', href: '/transporte' },
+  { tab: 'carro', label: 'Carro', href: '/carro' },
+  { tab: 'gastos', label: 'Gastos', href: '/gastos' },
+  { tab: 'saude', label: 'Saúde', href: '/saude' },
+];
+
+const soon = () => import('../routes/Soon.svelte');
+
+export const ROUTES: RouteDef[] = [
+  { pattern: '/', tab: 'inicio', title: 'Início', load: () => import('../routes/Home.svelte') },
+  { pattern: '/transporte', tab: 'transporte', title: 'Transporte', load: soon },
+  { pattern: '/transporte/:sub', tab: 'transporte', title: 'Transporte', load: soon },
+  { pattern: '/carro', tab: 'carro', title: 'Carro', load: soon },
+  { pattern: '/carro/:sub', tab: 'carro', title: 'Carro', load: soon },
+  { pattern: '/gastos', tab: 'gastos', title: 'Gastos', load: () => import('../routes/Gastos.svelte') },
+  { pattern: '/gastos/:sub', tab: 'gastos', title: 'Gastos', load: () => import('../routes/Gastos.svelte') },
+  { pattern: '/cartao', tab: 'gastos', title: 'Cartão', load: () => import('../routes/Cartao.svelte') },
+  { pattern: '/cartao/:sub', tab: 'gastos', title: 'Cartão', load: () => import('../routes/Cartao.svelte') },
+  { pattern: '/faturas', tab: 'gastos', title: 'Faturas', load: () => import('../routes/Faturas.svelte') },
+  { pattern: '/faturas/:sub', tab: 'gastos', title: 'Faturas', load: () => import('../routes/Faturas.svelte') },
+  { pattern: '/saude', tab: 'saude', title: 'Saúde', load: soon },
+  { pattern: '/saude/:membro/:sub', tab: 'saude', title: 'Saúde', load: soon },
+  { pattern: '/aparelhos', tab: null, title: 'Aparelhos', load: () => import('../routes/Devices.svelte') },
+  { pattern: '/sobre', tab: null, title: 'Sobre', load: () => import('../routes/About.svelte') },
+];
+
+export const NOT_FOUND: RouteDef = {
+  pattern: '*',
+  tab: null,
+  title: 'Não encontrado',
+  load: () => import('../routes/NotFound.svelte'),
+};

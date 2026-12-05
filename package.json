@@ -9,14 +9,20 @@
   },
   "scripts": {
     "phone": "node tools/phone.mjs",
-    "typecheck": "tsc -b packages/core && tsc -p packages/db && tsc -p packages/migrate && tsc -p packages/api && tsc -p packages/worker",
-    "test": "vitest run --project core --project db --project migrate --project api",
+    "typecheck": "tsc -b packages/core && tsc -p packages/db && tsc -p packages/migrate && tsc -p packages/api && tsc -p packages/cli && tsc -p packages/worker && npm run check -w @argos/web",
+    "test": "vitest run --project core --project db --project migrate --project api --project cli --project web",
+    "web:build": "vite build packages/web && node packages/web/scripts/size-budget.mjs",
+    "web:dev": "vite packages/web",
     "lint": "biome check packages scripts",
     "parity": "vitest run --project parity",
-    "migrate": "esbuild packages/migrate/src/cli.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/argos-migrate.mjs && node .build/argos-migrate.mjs"
+    "argos": "esbuild packages/cli/src/cli.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/argos.mjs && node .build/argos.mjs",
+    "migrate": "esbuild packages/migrate/src/cli.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/argos-migrate.mjs && node .build/argos-migrate.mjs",
+    "e2e": "playwright test",
+    "coverage": "vitest run --project core --project db --project migrate --project api --project cli --project web --coverage"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
+    "@playwright/test": "1.65.2",
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "7.0.2",
