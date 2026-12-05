@@ -27,6 +27,7 @@ const TYPES = {
   '.json': 'application/json',
 };
 const expensesReport = JSON.parse(readFileSync(new URL('./fixtures/expenses-report.json', import.meta.url), 'utf8'));
+const cardStatements = JSON.parse(readFileSync(new URL('./fixtures/card-statements.json', import.meta.url), 'utf8'));
 const state = { mode: 'mirror', paired: false };
 
 const send = (res, status, body, extra = {}) => {
@@ -62,6 +63,11 @@ createServer((req, res) => {
           ? expensesReport
           : { ...expensesReport, month, forecast: null, byCategory: expensesReport.byCategory },
       );
+    }
+    if (url.pathname === '/api/card/statements') return send(res, 200, cardStatements);
+    if (url.pathname === '/api/prefs/card.plan') {
+      if (req.method === 'PUT') return send(res, 200, { ok: true, key: 'card.plan', rev: 1 });
+      return send(res, 200, { ok: true, key: 'card.plan', value: null, rev: 0 });
     }
     if (url.pathname === '/api/devices' && req.method === 'GET')
       return send(res, 200, {
