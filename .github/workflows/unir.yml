@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: v2
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -44,6 +44,6 @@ jobs:
           git add data/public/unir/net.json
           git commit -m "UNIR: atualiza a rede pública"
           git push origin "$branch"
-          gh pr create --base v2 --head "$branch" \
+          gh pr create --base main --head "$branch" \
             --title "UNIR: atualiza a rede pública" \
             --body "Scan mensal da rede UNIR (dados públicos). Depois de mesclar, no computador do dono: argos unir push --from=data/public/unir/net.json (simula) e depois com --apply."

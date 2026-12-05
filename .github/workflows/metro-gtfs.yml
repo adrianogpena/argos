@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: v2
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -30,7 +30,7 @@ jobs:
       - run: npm run metro:gtfs -- fetch
       - uses: peter-evans/create-pull-request@v7
         with:
-          base: v2
+          base: main
           branch: chore/metro-gtfs
           add-paths: gtfs/metro
           commit-message: 'Metro: atualiza o GTFS público'
