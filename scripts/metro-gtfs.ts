@@ -5,7 +5,7 @@
 //   npm run metro:gtfs -- info     resumo da rede e validade do feed
 // O link do zip vem de METRO_GTFS_URL (variável do workflow); sem ela, usa o endereço público atual.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildNet, type MetroNet } from '../packages/core/src/transport/metro-gtfs.js';
@@ -61,7 +61,9 @@ if (cmd === 'fetch') {
     unzip(zip, x);
     if (!readdirSync(x).includes('stop_times.txt')) throw new Error('zip sem stop_times.txt: link mudou?');
     mkdirSync(DIR, { recursive: true });
-    for (const f of readdirSync(x).filter((n) => n.endsWith('.txt'))) copyFileSync(join(x, f), join(DIR, f));
+    // O repositório guarda LF; sem normalizar, todo download vira um diff de fim de linha.
+    for (const f of readdirSync(x).filter((n) => n.endsWith('.txt')))
+      writeFileSync(join(DIR, f), readFileSync(join(x, f), 'utf8').replace(/\r\n/g, '\n'));
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

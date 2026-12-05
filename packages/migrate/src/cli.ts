@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -50,11 +51,30 @@ const call = async (url: string, token: string, method: string, path: string, bo
 
 const main = async (): Promise<void> => {
   const [cmd, ...flags] = process.argv.slice(2);
-  if (cmd !== 'sync' && cmd !== 'parity' && cmd !== 'sums' && cmd !== 'fields') {
-    console.error('uso: argos-migrate sync [--apply] [--only=colecao,colecao] | parity | sums | fields');
+  if (cmd !== 'sync' && cmd !== 'parity' && cmd !== 'sums' && cmd !== 'fields' && cmd !== 'backup-v1') {
+    console.error('uso: argos-migrate sync [--apply] [--only=colecao,colecao] | parity | sums | fields | backup-v1');
     process.exit(2);
   }
   const v1env = { ...readEnv(join(homedir(), '.argos-vault.env')), ...process.env };
+  if (cmd === 'backup-v1') {
+    const v1Url = baseUrl(v1env.VAULT_URL, 'VAULT_URL');
+    if (!v1env.VAULT_TOKEN) throw new Error('VAULT_TOKEN ausente');
+    const text = JSON.stringify(await call(v1Url, v1env.VAULT_TOKEN, 'GET', '/v1/export'));
+    const sha = createHash('sha256').update(text).digest('hex');
+    const dir = join(homedir(), '.argos', 'v2', 'backups');
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, `v1-${new Date().toISOString().slice(0, 10)}.json`);
+    writeFileSync(file, text);
+    writeFileSync(
+      `${file}.sha256`,
+      `${sha}  ${file.split(/[/]/).pop()}
+`,
+    );
+    const back = createHash('sha256').update(readFileSync(file)).digest('hex');
+    if (back !== sha) throw new Error('SHA-256 do arquivo gravado não confere');
+    console.log(`backup ${(text.length / 1048576).toFixed(1)} MB, sha256 conferido: ${file}`);
+    return;
+  }
   const v2env = { ...readEnv(join(homedir(), '.argos', 'v2', 'cli.env')), ...process.env };
   const v1Url = baseUrl(v1env.VAULT_URL, 'VAULT_URL');
   const v2Url = baseUrl(v2env.V2_URL, 'V2_URL');
