@@ -1,4 +1,4 @@
-import { render } from '@testing-library/svelte';
+import { fireEvent, render } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import expenses from '../dev/fixtures/expenses.json';
 import { type ExpenseItem, filterExpenses, reviewCount, similarCount } from '../src/lib/gastos.js';
@@ -41,5 +41,25 @@ describe('Gastos › Lançamentos (tela)', () => {
     expect(container.textContent).toContain('palpite: confira');
     expect(container.textContent).toContain('definir categoria');
     expect(container.querySelector('.acts')).toBeNull();
+  });
+});
+
+describe('Gastos › Lançamentos (ao vivo)', () => {
+  it('abre o formulário, recusa vazio e mostra os parecidos', async () => {
+    const { session } = await import('../src/lib/session.svelte.js');
+    session.mode = 'live';
+    const { container, findByText, getAllByText, getByText } = render(Lancamentos, {
+      month: '2026-12',
+      onchanged: () => {},
+    });
+    await findByText('Revisar (3)');
+    fireEvent.click(getAllByText('Editar')[0] as HTMLElement);
+    await findByText('Editar gasto');
+    expect(container.ownerDocument.body.textContent).toContain('Aplicar aos 1 lançamentos parecidos');
+    fireEvent.click(getByText('+ Novo gasto'));
+    await findByText('Novo gasto');
+    fireEvent.click(getByText('Salvar'));
+    await findByText('Confira o valor.');
+    session.mode = 'mirror';
   });
 });

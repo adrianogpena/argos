@@ -29,7 +29,7 @@ const TYPES = {
 const expensesReport = JSON.parse(readFileSync(new URL('./fixtures/expenses-report.json', import.meta.url), 'utf8'));
 const cardStatements = JSON.parse(readFileSync(new URL('./fixtures/card-statements.json', import.meta.url), 'utf8'));
 const expenses = JSON.parse(readFileSync(new URL('./fixtures/expenses.json', import.meta.url), 'utf8'));
-const state = { mode: 'mirror', paired: false };
+const state = { mode: process.argv[3] === 'live' ? 'live' : 'mirror', paired: false };
 
 const send = (res, status, body, extra = {}) => {
   res.writeHead(status, { 'Content-Type': 'application/json', ...globalHeaders, ...extra });
