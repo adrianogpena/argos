@@ -905,3 +905,127 @@ details.more[open] > summary::before {
   opacity: 0.6;
   text-decoration: line-through;
 }
+
+/* ---------- carro e saúde ---------- */
+.acts-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.hero-tank {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 640px) {
+  .hero-tank.with-tank {
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  }
+}
+.tank {
+  text-align: center;
+}
+.tank .lab,
+.tank .sub {
+  text-align: left;
+}
+.tank .gauge-value {
+  font-size: 32px;
+}
+.charts {
+  display: grid;
+  gap: 16px;
+}
+.dial {
+  width: min(200px, 62%);
+  display: block;
+  margin: 0 auto;
+  touch-action: none;
+  cursor: grab;
+}
+.dial .dial-bg {
+  fill: #1c1b18;
+}
+.dial .dial-hub {
+  fill: #050504;
+}
+.dial .ty {
+  stroke: #f2c230;
+  stroke-width: 2;
+  stroke-linecap: butt;
+}
+.dial .tw {
+  stroke: #f2efe6;
+  stroke-width: 2.4;
+}
+.dial text {
+  font-family: var(--font-num);
+  font-size: 19px;
+  font-weight: 600;
+}
+.dial .dial-one {
+  fill: #f2efe6;
+}
+.dial .dial-zero {
+  fill: #f2c230;
+}
+.dial .nd {
+  stroke: #f2c230;
+  stroke-width: 6;
+}
+.dial .dial-pump {
+  fill: #f2efe6;
+}
+.dial .dial-win {
+  fill: #17150f;
+}
+.dial .dial-hose {
+  fill: none;
+  stroke: #f2efe6;
+  stroke-width: 2;
+}
+input[type="range"] {
+  width: 100%;
+  margin: 6px 0;
+  min-height: 44px;
+  accent-color: var(--cyan-fill);
+}
+.lvtxt {
+  text-align: center;
+  font-weight: 600;
+}
+.dprice {
+  font-size: 32px;
+  font-weight: 600;
+}
+.dhist {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--track);
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.dhist-row {
+  display: flex;
+  gap: 12px;
+  padding: 2px 0;
+}
+.pill.high,
+.pill.low {
+  background: transparent;
+  color: var(--danger);
+  box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+.pill.edge {
+  background: transparent;
+  color: var(--amber);
+  box-shadow: inset 0 0 0 1.5px var(--amber);
+}
+.explain h3 {
+  margin: 12px 0 4px;
+}
+.band {
+  fill: var(--cyan-fill);
+  opacity: 0.15;
+}

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
+import { carHealth } from './car-health-mock.mjs';
 
 const dist = new URL('../dist/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const port = Number(process.argv[2] ?? 4173);
@@ -191,6 +192,7 @@ createServer((req, res) => {
         droppedCents: -200,
         common: [{ key: 'k', name: 'LEITE EXEMPLO', priceEffectCents: 120, volumeEffectCents: 40 }],
       });
+    if (carHealth(req, res, url, state.mode === 'live', readBody, send)) return;
     if (state.mode === 'live' && req.method !== 'GET') {
       const m = /^\/api\/(merchants|people)\/(\d{9})$/.exec(url.pathname);
       if (m && req.method === 'PUT')
@@ -243,7 +245,7 @@ createServer((req, res) => {
       if (fd?.[2] && req.method === 'PUT')
         return readBody(req).then((b) => {
           const d = savedDocs.find((x) => x.id === decodeURIComponent(fd[1]));
-          if (d) Object.assign(d, { receiptId: 'rx', nItems: b.items.length });
+          if (d) Object.assign(d, { receiptId: 'rx', nItems: b.items.length, receiptSource: 'qr-ocr' });
           send(res, 201, { ok: true, receiptId: 'rx', lines: b.items.length });
         });
     }

@@ -1,0 +1,76 @@
+{
+  "members": [
+    {
+      "id": "m1",
+      "rev": 1,
+      "name": "Ana Exemplo",
+      "kind": "human",
+      "species": "",
+      "sex": "",
+      "birth": "1990-05-10",
+      "notes": ""
+    },
+    {
+      "id": "m2",
+      "rev": 1,
+      "name": "Rex Exemplo",
+      "kind": "pet",
+      "species": "Cão",
+      "sex": "M",
+      "birth": "2020-01-01",
+      "notes": ""
+    }
+  ],
+  "measures": [
+    { "id": "w1", "member": "m1", "metric": "weight", "value": 70.5, "date": "2026-10-01" },
+    { "id": "w2", "member": "m1", "metric": "weight", "value": 69.8, "date": "2026-11-01" },
+    { "id": "h1", "member": "m1", "metric": "height", "value": 170, "date": "2026-01-01" }
+  ],
+  "exams": [
+    {
+      "id": "e1",
+      "member": "m1",
+      "date": "2026-09-01",
+      "issued": "2026-09-03",
+      "lab": "Laboratório Exemplo",
+      "place": "",
+      "episode": "",
+      "notes": "",
+      "fileId": null
+    }
+  ],
+  "results": [
+    {
+      "id": "r1",
+      "member": "m1",
+      "test": "hba1c",
+      "date": "2026-03-01",
+      "value": 6.1,
+      "unit": "%",
+      "high": 5.7,
+      "highExcl": true,
+      "refText": "< 5,7"
+    },
+    {
+      "id": "r2",
+      "member": "m1",
+      "test": "hba1c",
+      "date": "2026-09-01",
+      "value": 5.8,
+      "unit": "%",
+      "high": 5.7,
+      "highExcl": true,
+      "refText": "< 5,7"
+    },
+    {
+      "id": "r3",
+      "member": "m1",
+      "test": "albu",
+      "date": "2026-09-01",
+      "value": 0.3,
+      "cmp": "<",
+      "unit": "mg/dL",
+      "refText": "< 1,9"
+    }
+  ]
+}

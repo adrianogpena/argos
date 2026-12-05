@@ -347,6 +347,35 @@ describe('/mcp: Saúde, talões e validação de mês', () => {
     expect(nomember.isError).toBe(true);
   });
 
+  it('tolls_import simula por padrão, grava com apply e ignora repetidas (C-20)', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('mcp');
+    h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
+    const head =
+      'IDENTIFICADOR;MATRÍCULA;REFERÊNCIA MB;DATA ENTRADA;HORA ENTRADA;ENTRADA;DATA SAÍDA;HORA SAÍDA;SAÍDA;VALOR;VALOR DESCONTO;TAXA IVA;OPERADOR;SERVIÇO;DATA PAGAMENTO;CARTAO N.º;';
+    const csv = [
+      'DOCUMENTO N.º;000000001',
+      '',
+      head,
+      '1;00-AA-00;1;2024-01-13;09:56;Praça A;2024-01-13;10:18;Praça B;3,90;0,00;23;Op (B1);Portagens;2024-01-21;1;',
+      '1;00-AA-00;1;12-02-2024;12:00;;12-02-2024;13:30;PQ Exemplo;1,80;0,00;23;Op (BN);Estacionamento em Parques;21-02-2024;1;',
+      '',
+    ].join('\n');
+    const n = () => (h.d.prepare('SELECT count(*) AS n FROM car_tolls').get() as { n: number }).n;
+    const dry = await call(h, token, 'tolls_import', { csv });
+    expect(dry.data).toMatchObject({ dryRun: true, applied: false });
+    expect(n()).toBe(0);
+    const ok = await call(h, token, 'tolls_import', { csv, apply: true });
+    expect(ok.data).toMatchObject({ applied: true });
+    expect(n()).toBe(2);
+    expect(h.d.prepare('SELECT kind, amount_cents FROM car_tolls ORDER BY date').all()).toEqual([
+      { kind: 'toll', amount_cents: 390 },
+      { kind: 'parking', amount_cents: 180 },
+    ]);
+    await call(h, token, 'tolls_import', { csv, apply: true });
+    expect(n()).toBe(2);
+  });
+
   it('health_list, receipts_report e receipts_compare leem sem gravar', async () => {
     const h = harness();
     const { token } = await h.addDevice('mcp');

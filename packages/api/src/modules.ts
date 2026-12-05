@@ -163,6 +163,7 @@ const cardRoutes = (app: Hono<AppEnv>): void => {
 
 type FuelRow = {
   id: string;
+  rev: number;
   date: string;
   odometer_km: number;
   liters: number;
@@ -174,6 +175,7 @@ type FuelRow = {
 };
 type ServiceRow = {
   id: string;
+  rev: number;
   date: string;
   odometer_km: number;
   kind: string;
@@ -184,6 +186,7 @@ type ServiceRow = {
 };
 type StatusRow = {
   id: string;
+  rev: number;
   date: string;
   odometer_km: number;
   fuel_level_pct: number | null;
@@ -194,6 +197,7 @@ type StatusRow = {
 
 export const toFuel = (r: FuelRow) => ({
   id: r.id,
+  rev: r.rev,
   date: r.date,
   odometer: r.odometer_km,
   liters: r.liters,
@@ -207,6 +211,7 @@ export const toFuel = (r: FuelRow) => ({
 
 export const toService = (r: ServiceRow) => ({
   id: r.id,
+  rev: r.rev,
   date: r.date,
   odometer: r.odometer_km,
   kind: r.kind,
@@ -218,6 +223,7 @@ export const toService = (r: ServiceRow) => ({
 
 export const toStatus = (r: StatusRow) => ({
   id: r.id,
+  rev: r.rev,
   date: r.date,
   odometer: r.odometer_km,
   ...(r.fuel_level_pct != null ? { fuelLevel: r.fuel_level_pct } : {}),
@@ -227,11 +233,11 @@ export const toStatus = (r: StatusRow) => ({
 });
 
 export const FUEL_SQL =
-  'SELECT id, date, odometer_km, liters, total_cents, "full", fuel_level_pct, station, note FROM car_fuel ORDER BY date, odometer_km, id';
+  'SELECT id, rev, date, odometer_km, liters, total_cents, "full", fuel_level_pct, station, note FROM car_fuel ORDER BY date, odometer_km, id';
 export const SERVICE_SQL =
-  'SELECT id, date, odometer_km, kind, cost_cents, next_km, next_date, note FROM car_service ORDER BY date, id';
+  'SELECT id, rev, date, odometer_km, kind, cost_cents, next_km, next_date, note FROM car_service ORDER BY date, id';
 export const STATUS_SQL =
-  'SELECT id, date, odometer_km, fuel_level_pct, dash_range_km, dash_avg_l100, note FROM car_status ORDER BY date, id';
+  'SELECT id, rev, date, odometer_km, fuel_level_pct, dash_range_km, dash_avg_l100, note FROM car_status ORDER BY date, id';
 
 type TollRow = {
   id: string;
@@ -373,14 +379,15 @@ const toResult = (r: ResultRow) => ({
 
 const healthRoutes = (app: Hono<AppEnv>): void => {
   app.get('/api/health/members', async (c) => {
-    const rows = await all<Record<string, string | null>>(
+    const rows = await all<Record<string, string | number | null>>(
       c.env.DB,
-      'SELECT id, name, kind, species, sex, birth, notes FROM health_members ORDER BY name, id',
+      'SELECT id, rev, name, kind, species, sex, birth, notes FROM health_members ORDER BY name, id',
     );
     return c.json({
       ok: true,
       items: rows.map((r) => ({
         id: r.id,
+        rev: r.rev,
         name: r.name,
         kind: r.kind,
         species: r.species ?? '',

@@ -1,0 +1,171 @@
+{
+  "fuel": [
+    {
+      "id": "f1",
+      "rev": 1,
+      "date": "2026-08-01",
+      "odometer": 10000,
+      "liters": 40,
+      "totalCents": 6000,
+      "full": true,
+      "fuelLevel": 100,
+      "station": "Posto Exemplo",
+      "note": "",
+      "priceMilli": 1500
+    },
+    {
+      "id": "f2",
+      "rev": 1,
+      "date": "2026-09-01",
+      "odometer": 10500,
+      "liters": 35,
+      "totalCents": 5250,
+      "full": true,
+      "fuelLevel": 100,
+      "station": "Posto Exemplo",
+      "note": "viagem",
+      "priceMilli": 1500
+    },
+    {
+      "id": "f3",
+      "rev": 1,
+      "date": "2026-10-01",
+      "odometer": 11000,
+      "liters": 30,
+      "totalCents": 4800,
+      "full": false,
+      "fuelLevel": 50,
+      "station": "Posto Outro",
+      "note": "",
+      "priceMilli": 1600
+    },
+    {
+      "id": "f4",
+      "rev": 1,
+      "date": "2026-10-20",
+      "odometer": 11500,
+      "liters": 25,
+      "totalCents": 4250,
+      "full": true,
+      "fuelLevel": 100,
+      "station": "Posto Exemplo",
+      "note": "",
+      "priceMilli": 1700
+    }
+  ],
+  "service": [
+    {
+      "id": "v1",
+      "rev": 1,
+      "date": "2026-06-01",
+      "odometer": 9000,
+      "kind": "Troca de óleo",
+      "costCents": 8000,
+      "nextKm": 12000,
+      "note": ""
+    },
+    {
+      "id": "v2",
+      "rev": 1,
+      "date": "2026-01-10",
+      "odometer": 8000,
+      "kind": "Seguro",
+      "costCents": 30000,
+      "nextDate": "2020-01-01",
+      "note": ""
+    },
+    {
+      "id": "v3",
+      "rev": 1,
+      "date": "2026-02-01",
+      "odometer": 8200,
+      "kind": "Inspeção",
+      "costCents": 3000,
+      "nextDate": "2099-01-01",
+      "note": ""
+    }
+  ],
+  "status": [
+    {
+      "id": "s1",
+      "rev": 1,
+      "date": "2026-11-01",
+      "odometer": 11800,
+      "fuelLevel": 60,
+      "dashRange": 300,
+      "dashAvg": 6.2,
+      "note": ""
+    }
+  ],
+  "tolls": [
+    {
+      "id": "t1",
+      "date": "2026-11-03",
+      "time": "08:00",
+      "kind": "toll",
+      "entry": "Entrada Exemplo",
+      "exit": "Saída Exemplo",
+      "exitDate": "2026-11-03",
+      "exitTime": "08:30",
+      "amountCents": 250,
+      "discountCents": 0,
+      "vatCents": 0,
+      "operator": "Operador Exemplo",
+      "payDate": "2026-11-10",
+      "month": "2026-11"
+    },
+    {
+      "id": "t2",
+      "date": "2026-11-15",
+      "time": "09:00",
+      "kind": "parking",
+      "entry": "Parque Exemplo",
+      "exit": "",
+      "exitDate": "2026-11-15",
+      "exitTime": "11:00",
+      "amountCents": 400,
+      "discountCents": 0,
+      "vatCents": 0,
+      "operator": "Operador Exemplo",
+      "payDate": "2026-11-20",
+      "month": "2026-11"
+    },
+    {
+      "id": "t3",
+      "date": "2026-10-03",
+      "time": "08:00",
+      "kind": "toll",
+      "entry": "Entrada Exemplo",
+      "exit": "Saída Exemplo",
+      "exitDate": "2026-10-03",
+      "exitTime": "08:30",
+      "amountCents": 250,
+      "discountCents": 0,
+      "vatCents": 0,
+      "operator": "Operador Exemplo",
+      "payDate": "2026-10-10",
+      "month": "2026-10"
+    }
+  ],
+  "prices": [
+    { "stationId": "101", "date": "2026-11-10", "priceMilli": 1650, "source": "app" },
+    { "stationId": "101", "date": "2026-11-20", "priceMilli": 1620, "source": "app" }
+  ],
+  "prefs": { "car.favorite": { "value": { "stationId": 101, "name": "Posto Exemplo" }, "rev": 1 } },
+  "dgeg": {
+    "station": {
+      "resultado": {
+        "Nome": "Posto Exemplo",
+        "Combustiveis": [
+          { "TipoCombustivel": "Gasóleo simples", "Preco": "1,699 €/litro", "DataAtualizacao": "2026-12-01 10:00" }
+        ]
+      }
+    },
+    "list": {
+      "resultado": [
+        { "Id": 101, "Nome": "Posto Exemplo", "Marca": "Marca X", "Municipio": "Vila Exemplo" },
+        { "Id": 202, "Nome": "Posto Outro", "Marca": "Marca Y", "Municipio": "Cidade Exemplo" }
+      ]
+    }
+  }
+}

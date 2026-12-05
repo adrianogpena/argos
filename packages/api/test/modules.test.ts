@@ -68,7 +68,11 @@ describe('módulos: leitura e relatórios', () => {
     seed(h);
     const { token } = await h.addDevice('app');
     const fuel = await get<{ items: { priceMilli: number; full: boolean }[] }>(h, '/api/car/fuel', token);
-    expect(fuel.items[0]).toMatchObject({ priceMilli: 1500, full: true });
+    expect(fuel.items[0]).toMatchObject({ priceMilli: 1500, full: true, rev: 1 });
+    for (const path of ['service', 'status']) {
+      const r = await get<{ items: { rev: number }[] }>(h, `/api/car/${path}`, token);
+      for (const x of r.items) expect(x.rev).toBe(1);
+    }
     const s = await get<{ summary: { count: number; spentCents: number }; monthly: { month: string }[] }>(
       h,
       '/api/car/summary',
@@ -87,7 +91,9 @@ describe('módulos: leitura e relatórios', () => {
     const h = harness();
     seed(h);
     const { token } = await h.addDevice('app');
-    expect((await get<{ items: unknown[] }>(h, '/api/health/members', token)).items).toHaveLength(1);
+    const members = await get<{ items: { id: string; rev: number }[] }>(h, '/api/health/members', token);
+    expect(members.items).toHaveLength(1);
+    expect(members.items[0]).toMatchObject({ id: 'm1', rev: 1 });
     expect(
       (await get<{ items: { value: number }[] }>(h, '/api/health/measures?member=m1', token)).items[0],
     ).toMatchObject({

@@ -97,6 +97,32 @@ describe('gravação de Carro, Saúde, preferências e comerciantes', () => {
     expect((await h.req(`/api/health/measures/${row.id}`, { method: 'DELETE', token })).status).toBe(200);
   });
 
+  it('apagar o membro apaga medidas, exames e resultados (cascata)', async () => {
+    const h = harness();
+    live(h);
+    const { token } = await h.addDevice('app');
+    const { id } = (await (
+      await h.req('/api/health/members', { method: 'POST', token, body: { name: 'Fulano Exemplo', kind: 'human' } })
+    ).json()) as { id: string };
+    await h.req('/api/health/measures', {
+      method: 'POST',
+      token,
+      body: { memberId: id, metric: 'weight', value: 70, date: '2026-12-01' },
+    });
+    h.d
+      .prepare("INSERT INTO health_exams (id, member_id, date, updated_at) VALUES ('e1', ?, '2026-11-01', 'x')")
+      .run(id);
+    h.d
+      .prepare(
+        "INSERT INTO health_results (id, exam_id, member_id, test, date, value) VALUES ('r1', 'e1', ?, 'hba1c', '2026-11-01', 5.4)",
+      )
+      .run(id);
+    expect((await h.req(`/api/health/members/${id}?rev=9`, { method: 'DELETE', token })).status).toBe(409);
+    expect((await h.req(`/api/health/members/${id}?rev=1`, { method: 'DELETE', token })).status).toBe(200);
+    for (const t of ['health_members', 'health_measures', 'health_exams', 'health_results'])
+      expect(h.d.prepare(`SELECT count(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });
+  });
+
   it('preferências com rev e chave fechada', async () => {
     const h = harness();
     live(h);

@@ -14,6 +14,7 @@ test('depois de visto, o mês abre sem rede com o dado salvo', async ({ page, co
   await pair(page, MIRROR);
   await page.goto(`${MIRROR}/gastos/visao`);
   await expect(page.getByText('Livre para outros gastos')).toBeVisible();
+  await page.evaluate(async () => !!(await navigator.serviceWorker.ready).active);
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByText('Livre para outros gastos')).toBeVisible();
