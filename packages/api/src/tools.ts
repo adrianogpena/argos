@@ -122,7 +122,7 @@ const BASE_TOOLS: Tool[] = [
     description: 'Modo do banco (mirror ou live), data da última sincronização e datas dos feeds.',
     schema: z.object({}),
     readOnly: true,
-    run: (_a, { db }) => loadStatus(db),
+    run: (_a, { db, now }) => loadStatus(db, now()),
   }),
   tool({
     name: 'rules_list',

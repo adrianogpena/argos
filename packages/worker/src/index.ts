@@ -1,16 +1,22 @@
 import { createApp } from '../../api/src/app.js';
+import { backupJob } from './backup.js';
+import { dieselPriceJob } from './diesel-price.js';
 import { metroFeedJob } from './metro-feed.js';
-import { failures, type Job, runJobs, type WorkerEnv } from './scheduled.js';
+import { retentionJob } from './retention.js';
+import { failures, type Job, recordRuns, runJobs, type WorkerEnv } from './scheduled.js';
 
 const app = createApp();
 
-/** Jobs do Cron diário. F9c pluga aqui o preço do gasóleo (M4) e o backup (M5). */
-export const jobs: Job[] = [metroFeedJob()];
+/** Jobs do Cron diário: aviso do Metro (M2), preço do gasóleo (M4), backup semanal (M5) e retenção da auditoria (M12). */
+export const jobs: Job[] = [metroFeedJob(), dieselPriceJob(), backupJob(), retentionJob()];
 
 export default {
   fetch: app.fetch,
   scheduled: async (_event: unknown, env: WorkerEnv): Promise<void> => {
-    const bad = failures(await runJobs(jobs, { env, now: Date.now(), fetch }));
+    const now = Date.now();
+    const results = await runJobs(jobs, { env, now, fetch });
+    await recordRuns(env.DB, results, now);
+    const bad = failures(results);
     if (bad.length) throw new Error(bad.map((r) => `${r.name}: ${r.error}`).join('; '));
   },
 };

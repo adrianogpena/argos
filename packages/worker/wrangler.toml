@@ -2,12 +2,21 @@ name = "argos-api"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
-# Um único Cron diário (06:30 UTC): o despachador em src/scheduled.ts roda todos os jobs (M2 aviso do Metro; M4/M5 depois).
+# Um único Cron diário (06:30 UTC): o despachador em src/scheduled.ts roda todos os jobs (M2 aviso do Metro, M4 preço do gasóleo, M5 backup semanal, retenção da auditoria).
 [triggers]
 crons = ["30 6 * * *"]
 
+# M13: Workers Logs (retenção de 7 dias no plano grátis).
+[observability]
+enabled = true
+
 [vars]
 SITE_URL = "https://argos-ejb.pages.dev"
+
+# M5: backup semanal do D1. Crie antes do deploy: npx wrangler r2 bucket create argos-backup
+[[r2_buckets]]
+binding = "BACKUP"
+bucket_name = "argos-backup"
 
 [[d1_databases]]
 binding = "DB"
@@ -30,3 +39,8 @@ binding = "DB"
 database_name = "argos-ensaio"
 database_id = "ed820224-00a7-454d-8c12-9b90f4581a5e"
 migrations_dir = "../db/migrations"
+
+# Crie antes do deploy do ensaio: npx wrangler r2 bucket create argos-backup-ensaio
+[[env.ensaio.r2_buckets]]
+binding = "BACKUP"
+bucket_name = "argos-backup-ensaio"

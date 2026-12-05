@@ -11,6 +11,7 @@ import { importRoutes } from './import.js';
 import { mcpRoutes } from './mcp.js';
 import { applyBatch, batchSchema, MirrorError } from './mirror.js';
 import { moduleRoutes } from './modules.js';
+import { auditRoutes, observe } from './observe.js';
 import { reportRoutes } from './reports.js';
 import { systemRoutes } from './system.js';
 import { transportRoutes } from './transport.js';
@@ -23,6 +24,8 @@ export const createApp = (now: Clock = Date.now) => {
 
   app.get('/api/ping', (c) => c.json({ ok: true }));
 
+  app.use('/api/*', observe(now));
+  app.use('/mcp', observe(now));
   app.use('/api/*', sameOrigin);
   app.use('/api/*', authenticate(now));
 
@@ -73,7 +76,8 @@ export const createApp = (now: Clock = Date.now) => {
     return c.json({ collection, items: results });
   });
 
-  systemRoutes(app);
+  systemRoutes(app, now);
+  auditRoutes(app);
   expenseRoutes(app);
   expenseWriteRoutes(app, now);
   bankRoutes(app, now);
