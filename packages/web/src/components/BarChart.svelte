@@ -4,11 +4,18 @@ import { hideTip, showTip } from '../lib/tip.svelte.js';
 import ChartTable from './ChartTable.svelte';
 
 interface Bar {
+  id?: string;
   label: string;
   value: number;
   text?: string;
 }
-let { items, title, unit = '' }: { items: Bar[]; title: string; unit?: string } = $props();
+let {
+  items,
+  title,
+  unit = '',
+  selected,
+  onpick,
+}: { items: Bar[]; title: string; unit?: string; selected?: string; onpick?: (id: string) => void } = $props();
 
 const W = 640;
 const H = 220;
@@ -22,6 +29,8 @@ const move = (e: KeyboardEvent, i: number, text: string) => {
     e.preventDefault();
     const t = groups[i];
     if (t) showTip(text, t);
+    const b = items[i];
+    if (b && onpick) onpick(b.id ?? b.label);
     return;
   }
   const n =
@@ -49,12 +58,16 @@ const full = (b: Bar) => `${b.label}: ${b.text ?? b.value}${unit}`;
       {@const x = PAD.l + i * slot}
       <g
         bind:this={groups[i]}
-        class="mb"
+        class={`mb${selected !== undefined && (b.id ?? b.label) === selected ? ' sel' : ''}`}
+        aria-pressed={onpick && selected !== undefined ? (b.id ?? b.label) === selected : undefined}
         tabindex={i === 0 ? 0 : -1}
         role="button"
         aria-label={full(b)}
         onkeydown={(e) => move(e, i, full(b))}
-        onclick={(e) => showTip(full(b), e.currentTarget)}
+        onclick={(e) => {
+          showTip(full(b), e.currentTarget);
+          onpick?.(b.id ?? b.label);
+        }}
         onfocus={(e) => showTip(full(b), e.currentTarget)}
         onblur={hideTip}
         onmouseenter={(e) => showTip(full(b), e.currentTarget, e)}

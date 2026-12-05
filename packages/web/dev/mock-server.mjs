@@ -26,6 +26,7 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
   '.json': 'application/json',
 };
+const expensesReport = JSON.parse(readFileSync(new URL('./fixtures/expenses-report.json', import.meta.url), 'utf8'));
 const state = { mode: 'mirror', paired: false };
 
 const send = (res, status, body, extra = {}) => {
@@ -52,6 +53,10 @@ createServer((req, res) => {
       return send(res, 200, { ok: true, device: { id: 'd1', name: 'Celular de teste', scope: 'admin' } });
     if (url.pathname === '/api/status')
       return send(res, 200, { ok: true, mode: state.mode, lastSync: '2026-12-05T09:00:00.000Z', meta: {} });
+    if (url.pathname === '/api/reports/expenses') {
+      const month = url.searchParams.get('month') ?? expensesReport.month;
+      return send(res, 200, month === expensesReport.month ? expensesReport : { ...expensesReport, month, forecast: null, byCategory: expensesReport.byCategory });
+    }
     if (url.pathname === '/api/devices' && req.method === 'GET')
       return send(res, 200, {
         ok: true,

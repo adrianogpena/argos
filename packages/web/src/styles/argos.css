@@ -884,3 +884,7 @@ details.more[open] > summary::before {
     scroll-behavior: auto !important;
   }
 }
+
+.chart .mb.sel > rect:not(.hit) {
+  fill: var(--amber-fill);
+}

@@ -1,16 +1,10 @@
 <script lang="ts">
 import { addMonths } from '@argos/core/base';
+import { monthName } from '../lib/format.js';
 
 let { value = $bindable(), min, max }: { value: string; min?: string; max?: string } = $props();
 
-const label = (m: string): string => {
-  const [y, mo] = m.split('-').map(Number) as [number, number];
-  return new Date(Date.UTC(y, mo - 1, 15)).toLocaleDateString('pt-BR', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-};
+const label = monthName;
 const prev = $derived(addMonths(value, -1));
 const next = $derived(addMonths(value, 1));
 </script>
