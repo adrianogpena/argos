@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "settings": { "count": 2, "interval": 30, "maxBack": 15, "ghost": 10, "theme": "auto" },
+  "activeLine": null,
+  "lines": [],
+  "unir": 2,
+  "metroFav": [],
+  "unirStops": ["vng:101", "vng:102"],
+  "unirOnlyDest": [],
+  "unirSkip": [],
+  "stopNames": { "vng:101": "Casa Exemplo" }
+}

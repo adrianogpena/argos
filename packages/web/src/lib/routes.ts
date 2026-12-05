@@ -17,12 +17,15 @@ export const TABS: { tab: Tab; label: string; href: string }[] = [
   { tab: 'saude', label: 'Saúde', href: '/saude' },
 ];
 
-const soon = () => import('../routes/Soon.svelte');
-
 export const ROUTES: RouteDef[] = [
   { pattern: '/', tab: 'inicio', title: 'Início', load: () => import('../routes/Home.svelte') },
-  { pattern: '/transporte', tab: 'transporte', title: 'Transporte', load: soon },
-  { pattern: '/transporte/:sub', tab: 'transporte', title: 'Transporte', load: soon },
+  { pattern: '/transporte', tab: 'transporte', title: 'Transporte', load: () => import('../routes/Transporte.svelte') },
+  {
+    pattern: '/transporte/:sub',
+    tab: 'transporte',
+    title: 'Transporte',
+    load: () => import('../routes/Transporte.svelte'),
+  },
   { pattern: '/carro', tab: 'carro', title: 'Carro', load: () => import('../routes/Carro.svelte') },
   { pattern: '/carro/:sub', tab: 'carro', title: 'Carro', load: () => import('../routes/Carro.svelte') },
   { pattern: '/gastos', tab: 'gastos', title: 'Gastos', load: () => import('../routes/Gastos.svelte') },

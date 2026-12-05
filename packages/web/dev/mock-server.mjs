@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { carHealth } from './car-health-mock.mjs';
+import { transport } from './transport-mock.mjs';
 
 const dist = new URL('../dist/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const port = Number(process.argv[2] ?? 4173);
@@ -30,6 +31,7 @@ const TYPES = {
 const expensesReport = JSON.parse(readFileSync(new URL('./fixtures/expenses-report.json', import.meta.url), 'utf8'));
 const cardStatements = JSON.parse(readFileSync(new URL('./fixtures/card-statements.json', import.meta.url), 'utf8'));
 const expenses = JSON.parse(readFileSync(new URL('./fixtures/expenses.json', import.meta.url), 'utf8'));
+const metroNet = JSON.parse(readFileSync(new URL('./fixtures/metro-net.json', import.meta.url), 'utf8'));
 const state = { mode: process.argv[3] === 'live' ? 'live' : 'mirror', paired: false };
 const merchants = [{ nif: '500000002', name: 'Mercado Exemplo', category: 'Mercado' }];
 const people = [];
@@ -129,6 +131,7 @@ const send = (res, status, body, extra = {}) => {
 
 createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
+  if (url.pathname === '/gtfs/metro/net.json') return send(res, 200, metroNet);
   if (url.pathname.startsWith('/api/')) {
     if (url.pathname === '/api/ping') return send(res, 200, { ok: true });
     if (url.pathname === '/api/pair/redeem' && req.method === 'POST') {
@@ -193,6 +196,7 @@ createServer((req, res) => {
         common: [{ key: 'k', name: 'LEITE EXEMPLO', priceEffectCents: 120, volumeEffectCents: 40 }],
       });
     if (carHealth(req, res, url, state.mode === 'live', readBody, send)) return;
+    if (transport(req, res, url, state.mode === 'live', readBody, send)) return;
     if (state.mode === 'live' && req.method !== 'GET') {
       const m = /^\/api\/(merchants|people)\/(\d{9})$/.exec(url.pathname);
       if (m && req.method === 'PUT')

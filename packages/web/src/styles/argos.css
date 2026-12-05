@@ -1029,3 +1029,96 @@ input[type="range"] {
   fill: var(--cyan-fill);
   opacity: 0.15;
 }
+
+/* ---------- Transporte (F8): .line-head cabeçalho da linha, .bus chegada, .lnum etiqueta de linha ---------- */
+.line-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+.line-head .badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 64px;
+  height: 56px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--accent, var(--amber));
+  color: var(--accent-ink, #15171a);
+  font-family: var(--font-num);
+  font-size: 32px;
+  font-weight: 600;
+}
+.line-head .lbl {
+  font-weight: 600;
+}
+.line-head .tag {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.line-head .to {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.bus {
+  display: grid;
+  grid-template-columns: 80px 1fr auto;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 14px 16px;
+  border-top: 1px solid var(--track);
+}
+.bus .min {
+  font-family: var(--font-num);
+  font-size: 36px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--amber);
+}
+.bus .min small {
+  margin-left: 2px;
+  font-size: 16px;
+  color: var(--ink-2);
+}
+.bus .min .at {
+  font-size: 24px;
+}
+.panel.sched .bus .min {
+  color: var(--ink);
+}
+.bus.muted {
+  opacity: 0.55;
+}
+.bus .sub,
+.bus .clock small {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.bus .right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.lnum {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--accent, var(--amber));
+  color: var(--accent-ink, #15171a);
+  font-family: var(--font-num);
+  font-weight: 600;
+}
+.day-sep {
+  margin: 12px 16px 0;
+}
+.empty-line {
+  padding: 14px 16px;
+}
+details.legend {
+  margin: 12px 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}

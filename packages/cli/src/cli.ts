@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { listDevices, makeCode, pairDevice, revokeDevice, type Send } from './device.js';
 import { planLinks } from './link-receipts.js';
 import { exportAll, push, ROUTES, type Route } from './transfer.js';
+import { pushNet, scan, toRecords } from './unir.js';
 
 const DIR = join(homedir(), '.argos', 'v2');
 const SCOPES = ['app', 'mcp', 'cli', 'admin'];
@@ -28,6 +29,8 @@ const USAGE = `uso: argos device pair --scope=mcp|cli|app|admin --name=Nome [--t
      argos device list|revoke <id> [--target=...]
      argos push ${ROUTES.join('|')} <arquivo> [--apply] [--target=...]   (simula sem --apply; tolls = CSV da Via Verde em latin1)
      argos link-receipts   [--apply]   (preenche fiscal_doc_id dos talões; simula sem --apply)
+     argos unir scan [AAAA-MM-DD]   (lê os horários de todas as paradas da UNIR, uns 2 000 pedidos; guarda em ~/.argos/unir/stops.json)
+     argos unir push [--apply] [--target=...]   (monta a rede a partir do scan e envia para unir_net; simula sem --apply)
      argos export [--out=arquivo.json] [--target=...]`;
 
 const connect = (rest: string[], scopeFile: 'admin' | 'cli') => {
@@ -113,8 +116,31 @@ const linkReceipts = async (rest: string[]): Promise<void> => {
   for (const x of skipped.slice(0, 20)) console.log(`  aviso: ${x}`);
 };
 
+const unirCmd = async (rest: string[]): Promise<void> => {
+  const dir = join(homedir(), '.argos', 'unir');
+  const file = join(dir, 'stops.json');
+  const pos = rest.filter((a) => !a.startsWith('--'));
+  if (pos[0] === 'scan') {
+    const date = pos[1] ?? new Date().toISOString().slice(0, 10);
+    const stops = await scan(date, { onProgress: (d, n) => d % 400 === 0 && process.stderr.write(`… ${d}/${n}\n`) });
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(file, JSON.stringify(stops));
+    console.log(`${Object.keys(stops).length} paradas guardadas em ${file}`);
+  } else if (pos[0] === 'push') {
+    const records = toRecords(JSON.parse(readFileSync(file, 'utf8')));
+    const apply = rest.includes('--apply');
+    const { token, send } = connect(rest, 'cli');
+    const r = await pushNet(send, token, records, apply);
+    console.log(
+      `${apply ? 'GRAVADO' : 'Simulação (nada gravado; use --apply)'}: ${records.length} registros em ${r.batches} lote(s)`,
+    );
+    console.log(`  novos: ${r.new}; substituídos: ${r.replaced}`);
+  } else throw new Error('uso: argos unir scan [data] | push [--apply]');
+};
+
 const main = async (): Promise<void> => {
   const [group, cmd, ...rest] = process.argv.slice(2);
+  if (group === 'unir') return unirCmd([cmd, ...rest].filter((x): x is string => !!x));
   if (group === 'link-receipts') return linkReceipts([cmd, ...rest].filter((x): x is string => !!x));
   if (group === 'push' || group === 'export')
     return transfer(

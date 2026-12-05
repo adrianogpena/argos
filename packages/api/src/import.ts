@@ -522,7 +522,8 @@ export const importRoutes = (app: Hono<AppEnv>, now: Clock): void => {
       if (dryRun !== undefined && typeof dryRun !== 'boolean')
         return c.json(err('validation', 'dryRun must be boolean'), 400);
       const apply = dryRun === false;
-      if (apply && !(await isLive(c.env.DB)))
+      // A rede UNIR é dado público que o espelho não traz nem sobrescreve: pode ser gravada antes da virada.
+      if (apply && name !== 'unir-net' && !(await isLive(c.env.DB)))
         return c.json(err('mirror_readonly', 'database is a mirror of v1; writes are disabled'), 409);
       const parsed = schema.safeParse(rest);
       if (!parsed.success) return c.json(err('validation', 'invalid import'), 400);

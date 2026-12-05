@@ -1,10 +1,28 @@
 import { readFileSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { svelteTesting } from '@testing-library/svelte/vite';
+import type { Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version?: string };
+
+/** Serve e publica gtfs/metro/net.json (dado público do Metro) em /gtfs/metro/net.json. */
+const metroNet = (): Plugin => {
+  const file = new URL('../../gtfs/metro/net.json', import.meta.url);
+  return {
+    name: 'argos-metro-net',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'gtfs/metro/net.json', source: readFileSync(file, 'utf8') });
+    },
+    configureServer(server) {
+      server.middlewares.use('/gtfs/metro/net.json', (_req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(readFileSync(file));
+      });
+    },
+  };
+};
 
 export default defineConfig({
   define: {
@@ -13,6 +31,7 @@ export default defineConfig({
   },
   plugins: [
     svelte(),
+    metroNet(),
     ...(process.env.VITEST ? [svelteTesting()] : []),
     VitePWA({
       strategies: 'injectManifest',

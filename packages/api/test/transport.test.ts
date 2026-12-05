@@ -35,6 +35,24 @@ describe('unir-net', () => {
     expect(got.records[1]?.built).toBe('2026-12-02');
   });
 
+  it('grava mesmo em modo espelho (dado público fora do espelho), mas as outras rotas continuam bloqueadas', async () => {
+    const h = harness();
+    const cli = await h.addDevice('cli');
+    const ok = await h.req('/api/import/unir-net', {
+      method: 'POST',
+      token: cli.token,
+      body: { records: [{ id: 'meta', built: '2026-12-05' }], dryRun: false },
+    });
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { applied: boolean }).applied).toBe(true);
+    const other = await h.req('/api/import/expenses', {
+      method: 'POST',
+      token: cli.token,
+      body: { entries: [], dryRun: false },
+    });
+    expect(other.status).toBe(409);
+  });
+
   it('rejeita ids repetidos e exige login', async () => {
     const h = harness();
     const cli = await h.addDevice('cli');
