@@ -1,6 +1,8 @@
 import { consumption, monthlySpend, summary } from '@argos/core/car';
 import { type ForecastStatement, type Mode, simulate, stampRatio } from '@argos/core/card';
+import { type PriceLine, priceVolume } from '@argos/core/documents';
 import { overview } from '@argos/core/health';
+import { isMonth } from '@argos/core/money';
 import type { Hono } from 'hono';
 import type { D1 } from './d1.js';
 import { err } from './errors.js';
@@ -442,7 +444,20 @@ export const receiptsReport = async (db: D1, month: string | undefined) => {
     `SELECT COALESCE(l.category, '') AS category, sum(l.net_cents) AS netCents FROM receipt_lines l JOIN receipts r ON r.id = l.receipt_id ${month ? 'WHERE r.month = ?' : ''} GROUP BY COALESCE(l.category, '') ORDER BY netCents DESC`,
     ...args,
   );
-  return { month: month ?? null, stores, months, categories };
+  const needs = await all<{ need: string; netCents: number }>(
+    db,
+    `SELECT COALESCE(l.need, '') AS need, sum(l.net_cents) AS netCents FROM receipt_lines l JOIN receipts r ON r.id = l.receipt_id ${month ? 'WHERE r.month = ?' : ''} GROUP BY COALESCE(l.need, '')`,
+    ...args,
+  );
+  const unlinked =
+    (
+      await all<{ n: number }>(
+        db,
+        `SELECT count(*) AS n FROM receipts r WHERE NOT EXISTS (SELECT 1 FROM links k WHERE k.doc_table = 'receipts' AND k.doc_id = r.id) ${month ? 'AND r.month = ?' : ''}`,
+        ...args,
+      )
+    )[0]?.n ?? 0;
+  return { month: month ?? null, stores, months, categories, needs, unlinked };
 };
 
 export const receiptsCompare = async (db: D1, month: string | undefined) => {
@@ -473,6 +488,17 @@ export const receiptsCompare = async (db: D1, month: string | undefined) => {
   };
 };
 
+export const receiptsPriceVolume = async (db: D1, a: string, b: string) => {
+  const lines = (month: string) =>
+    all<PriceLine>(
+      db,
+      `SELECT l.kind, r.store, COALESCE(l.pkey, '') AS pkey, l.name, COALESCE(l.qty, 1) AS qty, l.weight_kg AS weightKg, l.net_cents AS netCents FROM receipt_lines l JOIN receipts r ON r.id = l.receipt_id WHERE r.month = ?`,
+      month,
+    );
+  const r = priceVolume(await lines(a), await lines(b));
+  return { a, b, ...r, common: r.common.slice(0, 15) };
+};
+
 const faturaRoutes = (app: Hono<AppEnv>): void => {
   app.get('/api/fiscal-docs', async (c) => {
     const month = monthParam(c);
@@ -480,7 +506,7 @@ const faturaRoutes = (app: Hono<AppEnv>): void => {
     if (month === null || !page) return c.json(err('validation', 'invalid query'), 400);
     const rows = await all<Record<string, unknown> & { _rowid: number }>(
       c.env.DB,
-      `SELECT rowid AS _rowid, id, nif, buyer_nif AS buyerNif, date, doc_type AS docType, number, atcud, total_net_cents AS totalNetCents, total_vat_cents AS totalVatCents, total_cents AS totalCents, check_result AS "check", sector, issuer_name AS issuerName, cancelled, from_qr AS fromQr, from_efatura AS fromEfatura FROM fiscal_docs WHERE rowid > ? ${month ? 'AND month = ?' : ''} ORDER BY rowid LIMIT ?`,
+      `SELECT d.rowid AS _rowid, d.id, d.nif, d.buyer_nif AS buyerNif, d.date, d.doc_type AS docType, d.number, d.atcud, d.total_net_cents AS totalNetCents, d.total_vat_cents AS totalVatCents, d.total_cents AS totalCents, d.check_result AS "check", d.sector, d.issuer_name AS issuerName, d.cancelled, d.from_qr AS fromQr, d.from_efatura AS fromEfatura, k.target_id AS expenseId, e.category AS expCategory, e.label AS expLabel, e.auto AS expAuto, e.note AS expNote, (SELECT r.id FROM receipts r WHERE r.fiscal_doc_id = d.id ORDER BY r.id LIMIT 1) AS receiptId, (SELECT r.n_lines FROM receipts r WHERE r.fiscal_doc_id = d.id ORDER BY r.id LIMIT 1) AS nItems FROM fiscal_docs d LEFT JOIN links k ON k.doc_table = 'fiscal_docs' AND k.doc_id = d.id LEFT JOIN expenses e ON e.id = k.target_id WHERE d.rowid > ? ${month ? 'AND d.month = ?' : ''} ORDER BY d.rowid LIMIT ?`,
       page.after,
       ...(month ? [month] : []),
       page.limit,
@@ -519,6 +545,13 @@ const faturaRoutes = (app: Hono<AppEnv>): void => {
     const month = monthParam(c);
     if (month === null) return c.json(err('validation', 'invalid month'), 400);
     return c.json({ ok: true, ...(await receiptsReport(c.env.DB, month)) });
+  });
+
+  app.get('/api/reports/receipts/price-volume', async (c) => {
+    const a = c.req.query('a');
+    const b = c.req.query('b');
+    if (!a || !b || !isMonth(a) || !isMonth(b)) return c.json(err('validation', 'a e b: AAAA-MM'), 400);
+    return c.json({ ok: true, ...(await receiptsPriceVolume(c.env.DB, a, b)) });
   });
 
   app.get('/api/reports/receipts/compare', async (c) => {

@@ -5,18 +5,18 @@ import { session } from './session.svelte.js';
 
 export type WriteResult = 'done' | 'queued';
 
-/** Envia uma escrita; sem rede, guarda na fila (uma por entidade) e segue. */
-export const write = async (
+/** Como `write`, mas devolve também a resposta do servidor (só quando a escrita foi feita na hora). */
+export const writeData = async <T = unknown>(
   entity: string,
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
   baseRev?: number,
-): Promise<WriteResult> => {
+): Promise<{ result: WriteResult; data?: T }> => {
   try {
     const payload = baseRev === undefined || body === undefined ? body : { ...(body as object), rev: baseRev };
-    await request(path, { method, body: payload, headers: { 'X-Op-Id': crypto.randomUUID() } });
-    return 'done';
+    const data = await request<T>(path, { method, body: payload, headers: { 'X-Op-Id': crypto.randomUUID() } });
+    return { result: 'done', data };
   } catch (e) {
     if (!(e instanceof ApiError) || e.kind !== 'network') throw e;
     await enqueue({
@@ -27,9 +27,18 @@ export const write = async (
       ...(baseRev === undefined ? {} : { baseRev }),
     });
     session.pending += 1;
-    return 'queued';
+    return { result: 'queued' };
   }
 };
+
+/** Envia uma escrita; sem rede, guarda na fila (uma por entidade) e segue. */
+export const write = async (
+  entity: string,
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+  baseRev?: number,
+): Promise<WriteResult> => (await writeData(entity, method, path, body, baseRev)).result;
 
 export interface ExpenseForm {
   date: string;

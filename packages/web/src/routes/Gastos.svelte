@@ -1,4 +1,5 @@
 <script lang="ts">
+import MoneyNav from '../components/MoneyNav.svelte';
 import MonthPicker from '../components/MonthPicker.svelte';
 import Tabs from '../components/Tabs.svelte';
 import { messageFor, request } from '../lib/api.js';
@@ -41,6 +42,7 @@ $effect(() => {
 const report = $derived(q.data && q.data.month === month ? q.data : undefined);
 </script>
 
+<MoneyNav />
 <MonthPicker bind:value={month} />
 <Tabs items={VIEWS} bind:value={view} label="Seção do mês" />
 

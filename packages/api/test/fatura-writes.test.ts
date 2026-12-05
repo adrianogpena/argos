@@ -125,7 +125,8 @@ describe('rotas fiscal-docs', () => {
 
     expect((await h.req(`/api/fiscal-docs/${id}`, { method: 'DELETE', token })).status).toBe(200);
     expect(count(h, 'SELECT count(*) AS n FROM fiscal_docs')).toBe(0);
-    expect(h.d.prepare('SELECT fiscal_doc_id AS f FROM receipts').get()).toMatchObject({ f: null });
+    expect(count(h, 'SELECT count(*) AS n FROM receipts')).toBe(0);
+    expect(count(h, 'SELECT count(*) AS n FROM receipt_lines')).toBe(0);
     expect((await h.req(`/api/fiscal-docs/${id}`, { method: 'DELETE', token })).status).toBe(404);
   });
 });
@@ -253,5 +254,31 @@ describe('ferramentas de faturas', () => {
       t: 'e1',
     });
     expect((await call(h, token, 'fuel_link')).data).toMatchObject({ alreadyFuel: 1, recategorized: [] });
+  });
+});
+
+describe('F-21: expenses_review mostra o NIF da fatura ligada', () => {
+  it('inclui o documento ligado em cada gasto pendente e os NIFs de cada grupo', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('mcp');
+    h.d.prepare("INSERT INTO categories (name, sort, builtin) VALUES ('Mercado', 0, 1)").run();
+    expense(h, 'e1', '2026-11-07', 1200, 'Mercado', null);
+    expense(h, 'e2', '2026-11-08', 900, 'Mercado', null);
+    h.d.prepare("INSERT INTO merchants (nif, name, updated_at) VALUES ('500000000', 'Mercado Exemplo', 'x')").run();
+    h.d
+      .prepare(
+        "INSERT INTO fiscal_docs (id, nif, date, total_cents, from_qr, updated_at) VALUES ('d1', '500000000', '2026-11-05', 1200, 1, 'x')",
+      )
+      .run();
+    h.d
+      .prepare(
+        "INSERT INTO links (kind, doc_table, doc_id, target_table, target_id, rule, confidence, created_at) VALUES ('fiscal_doc', 'fiscal_docs', 'd1', 'expenses', 'e1', 'qr', 1, 'x')",
+      )
+      .run();
+    const r = (await call(h, token, 'expenses_review', { month: '2026-11' })).data;
+    const byId = Object.fromEntries(r.items.map((e: { id: string }) => [e.id, e]));
+    expect(byId.e1.doc).toEqual({ nif: '500000000', name: 'Mercado Exemplo', docId: 'd1' });
+    expect(byId.e2.doc).toBeUndefined();
+    expect(r.groups.flatMap((g: { nifs: string[] }) => g.nifs)).toEqual(['500000000']);
   });
 });

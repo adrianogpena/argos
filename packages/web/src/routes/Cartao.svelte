@@ -1,6 +1,7 @@
 <script lang="ts">
 import { paidMode, stampRatio } from '@argos/core/card';
 import EmptyState from '../components/EmptyState.svelte';
+import MoneyNav from '../components/MoneyNav.svelte';
 import Tabs from '../components/Tabs.svelte';
 import { messageFor, request } from '../lib/api.js';
 import { type CardPlanPref, type CardStatement, readPlan } from '../lib/cartao.js';
@@ -44,6 +45,7 @@ const chosen = $derived(mode ?? detected ?? 'percent');
 const plan = $derived(readPlan(pref.data?.value));
 </script>
 
+<MoneyNav />
 <Tabs items={VIEWS} bind:value={view} label="Seção do cartão" />
 
 {#if q.error && !statements.length}

@@ -14,9 +14,9 @@ import { type Expense, isMonth } from '@argos/core/money';
 import { z } from 'zod';
 import type { D1, Stmt } from './d1.js';
 import { loadExpenses } from './expenses.js';
+import { expensesAround, linkStmt, takenTargets } from './fatura-link.js';
 import { receiptStmts } from './fatura-writes.js';
 import { all } from './modules.js';
-import { EXPENSE_COLS, type ExpenseRow, toExpense } from './rows.js';
 import type { Tool } from './tools.js';
 import { audit, isLive, updateClassification } from './write.js';
 
@@ -26,32 +26,6 @@ const tool = <S extends z.ZodType>(t: Tool<S>): Tool => t as unknown as Tool;
 const MIRROR = 'mirror_readonly: banco em modo espelho; nada foi gravado';
 const MAX_TEXT = 60_000;
 const MAX_STMTS = 1500;
-const LINK_SQL =
-  'INSERT OR IGNORE INTO links (kind, doc_table, doc_id, target_table, target_id, rule, confidence, confirmed, created_at, created_by) VALUES (?,?,?,?,?,?,?,0,?,?)';
-
-const expensesAround = async (db: D1, min: string, max: string, before: number, after: number): Promise<Expense[]> =>
-  (
-    await all<ExpenseRow>(
-      db,
-      `SELECT ${EXPENSE_COLS} FROM expenses WHERE date >= date(?, ?) AND date <= date(?, ?) AND amount_cents > 0 ORDER BY date`,
-      min,
-      `-${before} days`,
-      max,
-      `+${after} days`,
-    )
-  ).map(toExpense);
-
-const takenTargets = async (db: D1, kind: string): Promise<Set<string>> =>
-  new Set(
-    (
-      await all<{ target_id: string }>(
-        db,
-        "SELECT target_id FROM links WHERE kind = ? AND target_table = 'expenses'",
-        kind,
-      )
-    ).map((r) => r.target_id),
-  );
-
 type BuiltOk = {
   file: string | null;
   source: 'pdf' | 'transcript';
@@ -63,18 +37,6 @@ type Built = BuiltOk | { file: string | null; error: string };
 const requireLiveApply = async (db: D1, apply: boolean) => {
   if (apply && !(await isLive(db))) throw new Error(MIRROR);
 };
-
-const linkStmt = (
-  db: D1,
-  kind: string,
-  docTable: string,
-  docId: string,
-  targetId: string,
-  rule: string,
-  confidence: number,
-  at: string,
-  deviceId: string,
-): Stmt => db.prepare(LINK_SQL).bind(kind, docTable, docId, 'expenses', targetId, rule, confidence, at, deviceId);
 
 export const FATURA_TOOLS: Tool[] = [
   tool({

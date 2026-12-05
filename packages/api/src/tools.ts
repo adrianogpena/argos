@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { listBankMonths, loadBankMonth, validateMonth } from './bank.js';
 import type { D1 } from './d1.js';
 import { listCategories, listRules, loadExpenses, queryExpenses } from './expenses.js';
+import { linkedDocs } from './fatura-link.js';
 import {
   bankLinesSchema,
   expensesSchema,
@@ -145,8 +146,21 @@ const BASE_TOOLS: Tool[] = [
       });
       const groups = new Map<
         string,
-        { key: string; n: number; totalCents: number; category: string; label: string; motivo: string; ids: string[] }
+        {
+          key: string;
+          n: number;
+          totalCents: number;
+          category: string;
+          label: string;
+          motivo: string;
+          ids: string[];
+          nifs: string[];
+        }
       >();
+      const docs = await linkedDocs(
+        db,
+        items.map((e) => e.id),
+      );
       for (const e of items) {
         const k = e.key ?? `id:${e.id}`;
         const g = groups.get(k) ?? {
@@ -157,17 +171,20 @@ const BASE_TOOLS: Tool[] = [
           label: e.label ?? '',
           motivo: e.motivo ?? '',
           ids: [],
+          nifs: [],
         };
         g.n++;
         g.totalCents += e.amountCents;
         if (g.ids.length < 5) g.ids.push(e.id);
+        const d = docs.get(e.id);
+        if (d && !g.nifs.includes(d.nif)) g.nifs.push(d.nif);
         groups.set(k, g);
       }
       return {
         truncated: next !== null,
         count: items.length,
         groups: [...groups.values()].sort((x, y) => y.totalCents - x.totalCents),
-        items,
+        items: items.map((e) => (docs.has(e.id) ? { ...e, doc: docs.get(e.id) } : e)),
       };
     },
   }),
