@@ -3,25 +3,25 @@
 Baseado no plano §8.4–8.7 e nos tempos medidos no ensaio (`docs/v2-aceite-f10a.md`). A virada só começa com **14 dias seguidos de parity verde** e o OK do dono para a data. Nada aqui foi executado em produção.
 
 ## Antes (dias anteriores)
-- [ ] `parity` diária verde há 14 dias (relatórios em `~/.argos/v2/parity/`). O `GET /v1/export` do v1 dá 503/1102 de forma intermitente: tentar com pausa, sem loop.
-- [ ] `/api/status` de produção mostra `jobs` com `metro-feed`, `diesel-price`, `retention` e `backup` (domingo UTC) sem erro; objeto do backup no R2 conferido.
-- [ ] Rede UNIR: o scan da Action estoura 30 min (400 de 2600). Scan manual (≈7 min local): `npm run argos -- unir scan --out=data/public/unir/net.json`, commit e `unir push --apply`.
-- [ ] Dono escolhe a data: dia sem outro uso do D1 e depois de 00:00 UTC (a cota de 100 000 gravações/dia vale para a conta toda; a carga usa ≈79 400).
-- [ ] Teste de `export-legacy --apply` contra uma cópia descartável do v1 (outro namespace KV / Worker `vault` de ensaio), nunca no v1 de produção.
-- [ ] Mudança `READ_ONLY=1` no Worker `vault` pronta (PUT/POST/DELETE → 423) com teste em `test/vault.test.mjs`, na branch `v1`.
+- [x] (dispensado pelo dono) `parity` diária verde há 14 dias (relatórios em `~/.argos/v2/parity/`). O `GET /v1/export` do v1 dá 503/1102 de forma intermitente: tentar com pausa, sem loop.
+- [x] `/api/status` de produção mostra `jobs` com `metro-feed`, `diesel-price`, `retention` e `backup` (domingo UTC) sem erro; objeto do backup no R2 conferido.
+- [x] Rede UNIR: o scan da Action estoura 30 min (400 de 2600). Scan manual (≈7 min local): `npm run argos -- unir scan --out=data/public/unir/net.json`, commit e `unir push --apply`.
+- [x] Dono escolhe a data: dia sem outro uso do D1 e depois de 00:00 UTC (a cota de 100 000 gravações/dia vale para a conta toda; a carga usa ≈79 400).
+- [x] Teste de `export-legacy --apply` contra uma cópia descartável do v1 (outro namespace KV / Worker `vault` de ensaio), nunca no v1 de produção.
+- [x] Mudança `READ_ONLY=1` no Worker `vault` pronta (PUT/POST/DELETE → 423) com teste em `test/vault.test.mjs`, na branch `v1`.
 
 ## Dia da virada (tempos do ensaio: carga ≈20 s)
-1. [ ] Avisar a janela; o dono não edita no v1.
-2. [ ] `backup-v1` primeiro (antes de qualquer coisa; conferir SHA-256). Copiar para o R2 ou pasta fora do disco do sistema.
-3. [ ] `git tag v1-final` e `git branch v1` no último commit do v1 (§8.7). Pausar as implantações automáticas do Pages (ou apontar a produção para `v1`) e abrir o site do v1.
-4. [ ] Congelar o v1: deploy do Worker `vault` com `READ_ONLY=1`; conferir 423 numa gravação.
-5. [ ] Bookmark do Time Travel do D1 de produção (anotar).
-6. [ ] `sync --apply` final (em 2 grupos, ≤ 60 000 gravações por comando) → `parity`, `sums`, `fields` verdes, incluindo o último registro gravado em cada coleção.
-7. [ ] `app_meta.mode = 'live'` em produção; `GET /api/status` mostra `live`; uma gravação de teste (`PUT /api/prefs/...`) lê de volta.
-8. [ ] `argos link-receipts --apply` (483 ligações esperadas: 409 pelo gasto, 74 por data+total; 45 sem nota).
-9. [ ] Apagar o banco `argos-ensaio` e o Worker `argos-api-ensaio`.
+1. [x] Avisar a janela; o dono não edita no v1.
+2. [x] `backup-v1` primeiro (antes de qualquer coisa; conferir SHA-256). Copiar para o R2 ou pasta fora do disco do sistema.
+3. [x] `git tag v1-final` e `git branch v1` no último commit do v1 (§8.7). Pausar as implantações automáticas do Pages (ou apontar a produção para `v1`) e abrir o site do v1.
+4. [x] Congelar o v1: deploy do Worker `vault` com `READ_ONLY=1`; conferir 423 numa gravação.
+5. [x] Bookmark do Time Travel do D1 de produção (anotar).
+6. [x] `sync --apply` final (em 2 grupos, ≤ 60 000 gravações por comando) → `parity`, `sums`, `fields` verdes, incluindo o último registro gravado em cada coleção.
+7. [x] `app_meta.mode = 'live'` em produção; `GET /api/status` mostra `live`; uma gravação de teste (`PUT /api/prefs/...`) lê de volta.
+8. [x] `argos link-receipts --apply` (483 ligações esperadas: 409 pelo gasto, 74 por data+total; 45 sem nota).
+9. [x] Apagar o banco `argos-ensaio` e o Worker `argos-api-ensaio`.
 10. [ ] Aparelhos: abrir a nova origem, parear (`device code`, válido 10 min), instalar o PWA; `card.plan` redigitado se necessário.
-11. [ ] Claude: novo `.mcp.json` com o token `mcp`; skills e `CLAUDE.md` atualizados (abaixo).
+11. [x] Claude: novo `.mcp.json` com o token `mcp`; skills e `CLAUDE.md` atualizados (abaixo).
 12. [ ] Conferir à mão: Início, um mês de Gastos contra o v1 (mesmos totais), Cartão, Carro, Saúde, leitura de QR, Transporte.
 
 ## Reversão (se o v2 falhar de forma que não se conserta no dia)

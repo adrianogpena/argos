@@ -1,5 +1,7 @@
 # Faturas do mercado, QR fiscal e e-fatura
 
+> Este arquivo descreve também o comportamento da v1 (`tools/*.mjs`, cofre KV, `lib/*.js`), que foi removida: o código está na tag `v1-final`. Na v2, as faturas são importadas pela skill `importar-documentos` (ferramentas MCP `receipts_*`) e a tela é a de `docs/v2-aceite-f6.md`.
+
 Detalhe movido do `CLAUDE.md`. Vale a mesma regra número um: nenhum dado pessoal real aqui.
 
 ## Faturas do mercado (Pingo Doce, Intermarché, Lidl e Continente)

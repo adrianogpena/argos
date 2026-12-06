@@ -1,5 +1,7 @@
 # Gastos: extrato do banco
 
+> Este arquivo descreve também o comportamento da v1 (`tools/expenses.mjs`, cofre KV), que foi removida: o código está na tag `v1-final`. Na v2, o extrato do banco e do cartão é importado pela skill `importar-extrato` (ferramentas MCP `expenses_*`, `bank_*` e `card_*`).
+
 Detalhe movido do `CLAUDE.md`. Vale a mesma regra número um: nenhum dado pessoal real aqui.
 
 ## Extrato do banco (feito)

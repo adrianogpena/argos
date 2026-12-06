@@ -1,5 +1,7 @@
 # Carro: preço do gasóleo
 
+> Este arquivo pode citar a v1 (cofre KV, `tools/*.mjs`), que foi removida: o código está na tag `v1-final`. Na v2, o preço do gasóleo vem do Cron do Worker e as portagens da Via Verde entram pela skill `importar-documentos` (`tolls_import`).
+
 Detalhe movido do `CLAUDE.md`. Vale a mesma regra número um: nenhum dado pessoal real aqui.
 
 ## Preço do gasóleo (aba Carro, Resumo)
