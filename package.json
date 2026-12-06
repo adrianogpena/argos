@@ -10,15 +10,14 @@
   "scripts": {
     "metro:gtfs": "esbuild scripts/metro-gtfs.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/metro-gtfs.mjs && node .build/metro-gtfs.mjs",
     "phone": "node tools/phone.mjs",
-    "typecheck": "tsc -b packages/core && tsc -p packages/db && tsc -p packages/migrate && tsc -p packages/api && tsc -p packages/cli && tsc -p packages/worker && tsc -p functions && npm run check -w @argos/web",
-    "test": "vitest run --project core --project db --project migrate --project api --project cli --project worker --project functions --project web",
+    "typecheck": "tsc -b packages/core && tsc -p packages/db && tsc -p packages/api && tsc -p packages/cli && tsc -p packages/worker && tsc -p functions && npm run check -w @argos/web",
+    "test": "vitest run --project core --project db --project api --project cli --project worker --project functions --project web",
     "web:build": "vite build packages/web && node packages/web/scripts/size-budget.mjs",
     "web:dev": "vite packages/web",
     "lint": "biome check packages scripts functions",
     "argos": "esbuild packages/cli/src/cli.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/argos.mjs && node .build/argos.mjs",
-    "migrate": "esbuild packages/migrate/src/cli.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/argos-migrate.mjs && node .build/argos-migrate.mjs",
     "e2e": "playwright test",
-    "coverage": "vitest run --project core --project db --project migrate --project api --project cli --project worker --project functions --project web --coverage"
+    "coverage": "vitest run --project core --project db --project api --project cli --project worker --project functions --project web --coverage"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

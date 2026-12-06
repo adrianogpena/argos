@@ -21,7 +21,7 @@ const setup = () => {
 };
 
 describe('POST /api/bootstrap', () => {
-  it('cria o primeiro aparelho admin e o token serve em /api/mirror', async () => {
+  it('cria o primeiro aparelho admin e o token serve em /api/devices', async () => {
     const { d, app, env, post } = setup();
     const res = await post(SECRET);
     expect(res.status).toBe(201);
@@ -30,11 +30,7 @@ describe('POST /api/bootstrap', () => {
     const row = d.prepare('SELECT scope, token_hash FROM devices').get() as { scope: string; token_hash: string };
     expect(row.scope).toBe('admin');
     expect(row.token_hash).toBe(await sha256Hex(token));
-    const h = await app.request(
-      '/api/mirror/hashes?collection=fuel',
-      { headers: { authorization: `Bearer ${token}` } },
-      env,
-    );
+    const h = await app.request('/api/devices', { headers: { authorization: `Bearer ${token}` } }, env);
     expect(h.status).toBe(200);
   });
 

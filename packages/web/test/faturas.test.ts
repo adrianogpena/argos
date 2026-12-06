@@ -238,7 +238,7 @@ describe('Decisão 7: a foto do talão nunca sai do aparelho', () => {
 describe('Decisão 8: Lidl só pelo app, sem contornar a API', () => {
   it('nenhum código chama endereço da Lidl (só o parser do PDF/transcrição existe)', () => {
     const root = join(__dirname, '../..');
-    const files = ['web', 'api', 'cli', 'migrate', 'core', 'worker'].flatMap((p) => sources(join(root, p, 'src')));
+    const files = ['web', 'api', 'cli', 'core', 'worker'].flatMap((p) => sources(join(root, p, 'src')));
     expect(files.length).toBeGreaterThan(50);
     const hits = files.filter((f) => /(https?:)?\/\/[^\s'"`]*lidl/i.test(readFileSync(f, 'utf8')));
     expect(hits).toEqual([]);

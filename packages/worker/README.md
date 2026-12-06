@@ -9,7 +9,6 @@ Rode em `packages/worker`. Nunca cole tokens em commit, issue ou chat.
 5. Bootstrap, uma única vez (só funciona com a tabela `devices` vazia; o token aparece só nesta resposta):
    `curl -X POST -H "Authorization: Bearer <BOOTSTRAP_TOKEN>" https://<worker>/api/bootstrap`
 6. Crie `~/.argos/v2/cli.env` com `V2_URL=https://<worker>` e `V2_TOKEN=<token devolvido>`. O cofre v1 continua em `~/.argos-vault.env`.
-7. Da raiz do repositório: `npm run migrate -- sync` (simulação), depois `npm run migrate -- sync --apply`, depois `npm run migrate -- parity`.
 8. Depois do bootstrap, pode apagar o secret: `npx wrangler secret delete BOOTSTRAP_TOKEN`.
 
 ## Cron diário (`scheduled`)
