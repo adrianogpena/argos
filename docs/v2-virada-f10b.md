@@ -50,4 +50,4 @@ Baseado no plano §8.4–8.7 e nos tempos medidos no ensaio (`docs/v2-aceite-f10
 - `sync`: 0 gravações (o espelho já estava igual). `app_meta.mode = 'live'`; `/api/status` mostra `live`.
 - `link-receipts --apply`: 483 ligados. O lote de 500 deu 500 (limite de consultas do Worker); o CLI passou a usar lotes de 100.
 - Banco `argos-ensaio`, Worker `argos-api-ensaio` e bucket `argos-backup-ensaio` apagados.
-- Falta: parear aparelhos, skills e `CLAUDE.md`, push (`main`, `v1`, tag), limpeza do v1 na `main` e os 30 dias de segurança.
+- Concluído em 2026-12-06: aparelhos pareados e conferidos, skills e `CLAUDE.md` reescritos, push de `main`, `v1` e tag, v1 removida da `main`, v1 desligada (período de segurança encerrado pelo dono) e branch `v2` apagada.
