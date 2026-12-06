@@ -1,7 +1,7 @@
-// GTFS público do Metro do Porto: baixa o zip, guarda os arquivos brutos em gtfs/metro/ e monta gtfs/metro/net.json.
+// GTFS público do Metro do Porto: baixa o zip, guarda os arquivos brutos em data/public/metro/ e monta data/public/metro/net.json.
 // Dado público de horários, sem dado pessoal. Usado pela Action semanal (.github/workflows/metro-gtfs.yml).
-//   npm run metro:gtfs -- fetch    baixa, extrai em gtfs/metro/ e monta net.json
-//   npm run metro:gtfs -- build    monta net.json a partir dos arquivos já em gtfs/metro/
+//   npm run metro:gtfs -- fetch    baixa, extrai em data/public/metro/ e monta net.json
+//   npm run metro:gtfs -- build    monta net.json a partir dos arquivos já em data/public/metro/
 //   npm run metro:gtfs -- info     resumo da rede e validade do feed
 // O link do zip vem de METRO_GTFS_URL (variável do workflow); sem ela, usa o endereço público atual.
 import { execFileSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { buildNet, type MetroNet } from '../packages/core/src/transport/metro-gtfs.js';
 
 const DEFAULT_ZIP = 'https://www.metrodoporto.pt/metrodoporto/uploads/document/file/794/google_transit.zip';
-const DIR = join(import.meta.dirname, '..', 'gtfs', 'metro');
+const DIR = join(import.meta.dirname, '..', 'data', 'public', 'metro');
 const NET = join(DIR, 'net.json');
 
 const unzip = (zip: string, out: string): void => {

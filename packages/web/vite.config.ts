@@ -7,9 +7,9 @@ import { defineConfig } from 'vitest/config';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version?: string };
 
-/** Serve e publica gtfs/metro/net.json (dado público do Metro) em /gtfs/metro/net.json. */
+/** Serve e publica data/public/metro/net.json (dado público do Metro) em /gtfs/metro/net.json. */
 const metroNet = (): Plugin => {
-  const file = new URL('../../gtfs/metro/net.json', import.meta.url);
+  const file = new URL('../../data/public/metro/net.json', import.meta.url);
   return {
     name: 'argos-metro-net',
     generateBundle() {

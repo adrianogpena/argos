@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'vitest';
-import { linkPayments as linkPaymentsV1 } from '../../../../lib/card-month.js';
 import { PROFILES } from '../../src/base/reconcile.js';
 import {
   buildCardRecords,
@@ -344,47 +343,6 @@ describe('card-month', () => {
       ],
     );
     expect(r.pairs.map((p) => p.bankLineId)).toEqual(['ba']);
-  });
-
-  test('equivalência com o linkPayments do v1 nos casos do teste v1 e nos de janela', () => {
-    const cases: [CardLineRecord[], BankLine[]][] = [
-      [
-        [card('k1', 3000, '2030-03-10'), card('k2', 3000, '2030-03-20'), card('k3', 9900, '2030-03-21')],
-        [
-          bank('b1', 'SIMPLES', -3000, '2030-03-12', 'VIS PAGAMENTO CARTAO DE CREDITO', 1),
-          bank('b2', 'SIMPLES', -3000, '2030-03-20', 'VIS PAGAMENTO CARTAO CREDITO', 2),
-          bank('b3', 'SIMPLES', -500, '2030-03-25', 'VIS LIMITE EXCEDIDO NO CARTAO DE CREDITO', 3),
-          bank('b4', 'POUP', -9900, '2030-03-21', 'PAGAMENTO CARTAO CREDITO', 4),
-        ],
-      ],
-      [
-        [card('k1', 3000, '2030-03-10'), card('k2', 3000, '2030-03-30')],
-        [
-          bank('b1', 'SIMPLES', -3000, '2030-03-07', 'VIS PAGAMENTO CARTAO DE CREDITO', 1),
-          bank('b2', 'SIMPLES', -3000, '2030-04-07', 'VIS PAGAMENTO CARTAO DE CREDITO', 2),
-        ],
-      ],
-      [
-        [card('k1', 3000, '2030-03-10'), card('k2', 3000, '2030-03-10')],
-        [
-          bank('bz', 'SIMPLES', -3000, '2030-03-11', 'VIS PAGAMENTO CARTAO CREDITO', 2),
-          bank('ba', 'SIMPLES', -3000, '2030-03-09', 'VIS PAGAMENTO CARTAO CREDITO', 1),
-          bank('bc', 'SIMPLES', -3000, '2030-03-10', 'VIS PAGAMENTO CARTAO CREDITO', 3),
-        ],
-      ],
-    ];
-    for (const [c, b] of cases) {
-      const v2 = linkPayments(c, b);
-      const v1 = linkPaymentsV1(
-        c.map((x) => ({ ...x, amount: x.amountCents / 100 })),
-        b.map((x) => ({ ...x, amount: x.amountCents / 100 })),
-      );
-      expect(v2.pairs.map((p) => [p.cardLineId, p.bankLineId])).toEqual(
-        v1.pairs.map((p: { cardLineId: string; bankLineId: string }) => [p.cardLineId, p.bankLineId]),
-      );
-      expect(v2.unmatchedCard.map((x) => x.id)).toEqual(v1.unmatchedCard.map((x: { id: string }) => x.id));
-      expect(v2.unmatchedBank.map((x) => x.id)).toEqual(v1.unmatchedBank.map((x: { id: string }) => x.id));
-    }
   });
 
   test('perfil local difere do de base só na janela absoluta e no filtro', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { addMonths, daysBetween, monthOf, nowLisbonParts, todayLisbon } from '../../src/base/dates.js';
-import { bankId, fnv1a36, newId } from '../../src/base/ids.js';
+import { fnv1a36, newId } from '../../src/base/ids.js';
 import { formatEUR, fromCents, parseCents, parseNum, toCents } from '../../src/base/money.js';
 import { plain } from '../../src/base/text.js';
 
@@ -32,25 +32,6 @@ describe('ids', () => {
   });
   test('newId', () => {
     expect(newId()).not.toBe(newId());
-  });
-  test('bankId igual ao v1', async () => {
-    const v1 = (await import(new URL('../../../../lib/classify.js', import.meta.url).href)) as {
-      bankId: (d: string, a: number, s: string, m?: Map<string, number>) => string;
-    };
-    const words = ['Pingo Doce', 'Compra Câmara', 'Ação  Café', 'MB WAY joão', 'Pagamento Serviços', 'Intermarché 123'];
-    const seenA = new Map<string, number>();
-    const seenB = new Map<string, number>();
-    let seed = 7;
-    const rnd = () => {
-      seed = (seed * 1103515245 + 12345) % 2147483648;
-      return seed;
-    };
-    for (let i = 0; i < 200; i++) {
-      const date = `2026-${String(1 + (rnd() % 12)).padStart(2, '0')}-${String(1 + (rnd() % 28)).padStart(2, '0')}`;
-      const cents = (rnd() % 20000) - 5000;
-      const desc = `${words[rnd() % words.length]} ${rnd() % 3}`;
-      expect(bankId(date, cents, desc, seenA)).toBe(v1.bankId(date, cents / 100, desc, seenB));
-    }
   });
 });
 

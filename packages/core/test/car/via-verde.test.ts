@@ -59,11 +59,6 @@ describe('via-verde', () => {
     expect(a[0]?.id).toMatch(/^vv-2024-01-13-0956-[0-9a-z]+$/);
   });
 
-  it('ids equal the v1 ids', async () => {
-    const v1 = await import(new URL('../../../../lib/via-verde.js', import.meta.url).href);
-    expect(parseCsv(CSV).rows.map((r) => r.id)).toEqual(v1.parseCsv(CSV).rows.map((r: { id: string }) => r.id));
-  });
-
   it('summarize: totals per month and kind, top places without the annual fee', () => {
     const s = summarize(parseCsv(CSV).rows);
     expect(s.n).toBe(6);

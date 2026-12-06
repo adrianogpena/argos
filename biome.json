@@ -15,7 +15,7 @@
   "linter": { "enabled": true, "rules": { "preset": "recommended" } },
   "overrides": [
     {
-      "includes": ["packages/core/test/**", "packages/core/parity/**"],
+      "includes": ["packages/core/test/**"],
       "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
     }
   ]

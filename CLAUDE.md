@@ -4,7 +4,7 @@ Leia este arquivo inteiro antes de mexer em qualquer coisa. O dono fala portugu�
 
 O Argos é um painel pessoal (dashboard) para os dados do dia a dia do dono: Início, Transporte (ônibus STCP/UNIR e Metro), Carro, Gastos, Cartão, Saúde e Faturas. Nasceu como **Paragem** (app de ônibus) e virou **Argos** (o gigante de cem olhos).
 
-**A v2 substituiu a v1 em 2026-12-06** (virada em `docs/v2-virada-f10b.md`). A v1 (HTML/JS puro + Worker `vault` + KV) fica só como referência na tag `v1-final` e na branch `v1`; o Worker `vault` está congelado (`READ_ONLY=1`) até o desligamento, 30 dias depois, só com o OK do dono.
+**A v2 substituiu a v1 em 2026-12-06 e a v1 foi desligada no mesmo dia**: Workers `vault`, `argos-proxy` e `paragem-proxy` e o KV `VAULT` apagados (o projeto Pages `argos` é a v2). A v1 (HTML/JS puro + cofre em KV) só existe como referência na tag `v1-final` e na branch `v1`; o último backup dela está em `~/.argos/v2/backups/v1-final-2026-12-06.json`.
 
 Os detalhes ficam em `docs/` (no repositório, para qualquer sessão ler). Abra só o arquivo do assunto em que for mexer:
 
@@ -18,8 +18,6 @@ Os detalhes ficam em `docs/` (no repositório, para qualquer sessão ler). Abra 
 | Testes | `docs/testes.md` |
 | Ideias futuras | `docs/ideias.md` |
 | Aceites de cada fase da v2 e a virada | `docs/v2-aceite-f*.md`, `docs/v2-virada-f10b.md` |
-
-Os arquivos `docs/cofre.md` e `docs/importacoes.md` descrevem o cofre da v1.
 
 ## Regra número um: dados pessoais nunca entram no git
 
@@ -39,7 +37,7 @@ TypeScript em monorepo npm (`packages/*`, escopo `@argos/*`):
 - `core`: lógica pura por área (`base`, `transport`, `car`, `health`, `money`, `card`, `home`, `documents`), um subpath por área em `src/<área>/index.ts`; sem `src/index.ts` central. Valores em **centavos inteiros** (`amountCents`, `priceMilli`, `balanceCents`).
 - `db`: esquema e migrações do D1. `api`: rotas (Hono) e ferramentas MCP. `worker`: o Worker `argos-api` (Cron diário 06:30 UTC: aviso do Metro, preço do gasóleo, backup semanal para o R2 `argos-backup`, retenção da auditoria).
 - `web`: PWA em Svelte 5 + Vite, sem SvelteKit. Proibido `{@html}`, `innerHTML` e `style="..."` estático (CSP); o teste `no-html-injection` garante. Rotas leem `router.params`, sem props. `node packages/web/dev/mock-server.mjs` sobe dados fictícios (código de pareamento ABCD2345).
-- `cli` (`npm run argos -- ...`): `device pair`, `link-receipts`, `unir scan|push`, `export`. `migrate` (`npm run migrate -- ...`): ferramentas da virada (`backup-v1`, `sync`, `parity`, `export-legacy`).
+- `cli` (`npm run argos -- ...`): `device pair`, `link-receipts`, `unir scan|push`, `export`. `migrate` (`npm run migrate -- ...`): ferramentas da virada, sem uso agora que o cofre v1 foi apagado (`backup-v1`, `sync`, `parity`, `export-legacy`).
 - `functions/` (Pages Function) repassa `/api` para o Worker.
 - Produção: `https://argos-ejb.pages.dev` (Cloudflare Pages, origem própria: sites em `*.github.io` do mesmo usuário compartilhariam o `localStorage`). O push da `main` publica o site mas **não** o Worker: `npx wrangler deploy` em `packages/worker` (e `wrangler d1 migrations apply argos --remote` se houver migração), com OK do dono.
 - Acesso do Claude aos dados: ferramentas MCP `argos` (`mcp__argos__*`, ver `.mcp.json` e `~/.argos/v2/prod.mcp.env`). Skills: `importar-extrato` (banco e cartão) e `importar-documentos` (talões, exames, Via Verde). Toda ferramenta que grava tem `apply:false` (simula) por padrão.

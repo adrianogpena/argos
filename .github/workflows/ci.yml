@@ -19,9 +19,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run coverage
-      - run: npm run parity
       - run: npm run web:build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
-      - run: node scripts/check-public.mjs $(git ls-files packages scripts data/public .github)
-      - run: for f in test/*.test.mjs; do node "$f"; done
+      - run: node scripts/check-public.mjs $(git ls-files packages scripts functions e2e data/public .github docs README.md CLAUDE.md)
