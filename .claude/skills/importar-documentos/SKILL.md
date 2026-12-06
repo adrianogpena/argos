@@ -1,6 +1,6 @@
 ---
 name: importar-documentos
-description: Importa para o Argos v2 os talões do mercado (Pingo Doce, Intermarché, Lidl, Continente), os laudos de exames de saúde e o CSV da Via Verde, pelas ferramentas MCP `receipts_*`, `health_*` e `tolls_import`. Use quando o dono pedir para importar, ler, atualizar ou comparar faturas/talões do mercado, exames de laboratório ou portagens da Via Verde. Extrato do banco e do cartão ficam na skill `importar-extrato`.
+description: Importa para o Argos os talões do mercado (Pingo Doce, Intermarché, Lidl, Continente), os laudos de exames de saúde e o CSV da Via Verde, pelas ferramentas MCP `receipts_*`, `health_*` e `tolls_import`. Use quando o dono pedir para importar, ler, atualizar ou comparar faturas/talões do mercado, exames de laboratório ou portagens da Via Verde. Extrato do banco e do cartão ficam na skill `importar-extrato`.
 ---
 
 # Importar documentos (talões, exames, Via Verde)

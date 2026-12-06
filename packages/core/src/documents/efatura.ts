@@ -1,6 +1,5 @@
 // e-fatura (Portal das Finanças): linhas do CSV/tabela "Adquirente" -> faturas, vínculo com Gastos e sugestão de comerciante.
 // Lógica pura; os dados reais ficam fora do git. Valores em centavos.
-// Não portado do v1: `nextBatches`/`recordBatch` (lotes da cota diária do KV, inúteis no D1).
 import { type Cents, PROFILES, plain, type ReconDoc, type ReconTarget, reconcile, toCents } from '../base/index.js';
 
 /** "127,23 €" -> centavos (12723). NaN se não for número. */

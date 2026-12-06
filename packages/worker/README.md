@@ -1,4 +1,4 @@
-# Worker da API v2: primeira subida
+# Worker da API: primeira subida
 
 Rode em `packages/worker`. Nunca cole tokens em commit, issue ou chat.
 
@@ -8,7 +8,7 @@ Rode em `packages/worker`. Nunca cole tokens em commit, issue ou chat.
 4. `npx wrangler deploy` (ensaio: `--env ensaio`).
 5. Bootstrap, uma única vez (só funciona com a tabela `devices` vazia; o token aparece só nesta resposta):
    `curl -X POST -H "Authorization: Bearer <BOOTSTRAP_TOKEN>" https://<worker>/api/bootstrap`
-6. Crie `~/.argos/v2/cli.env` com `V2_URL=https://<worker>` e `V2_TOKEN=<token devolvido>`. O cofre v1 continua em `~/.argos-vault.env`.
+6. Crie `~/.argos/v2/cli.env` com `V2_URL=https://<worker>` e `V2_TOKEN=<token devolvido>`.
 7. Depois do bootstrap, pode apagar o secret: `npx wrangler secret delete BOOTSTRAP_TOKEN`.
 
 ## Cron diário (`scheduled`)
@@ -16,7 +16,7 @@ Rode em `packages/worker`. Nunca cole tokens em commit, issue ou chat.
 - Um único Cron (`[triggers] crons` no `wrangler.toml`, 06:30 UTC); `src/scheduled.ts` roda a lista `jobs` de `src/index.ts`. Cada job é isolado; se algum falhar, a execução termina com erro depois de rodar todos. A lista tem `metro-feed` (M2), `diesel-price` (M4), `backup` (M5) e `retention` (M12), sem novo Cron. O ensaio não tem Cron. Ao fim de cada execução, `job_runs` guarda a última execução e o resultado de cada job (aparece em `GET /api/status`, campo `jobs`).
 - Job `metro-feed` (M2): lê `${SITE_URL}/gtfs/metro/net.json` (o mesmo arquivo da tela Transporte), e se faltam ≤30 dias para `feed.end` grava `notices.metro-feed` (`level` soon/expired, `daysLeft`); apaga o aviso quando o feed é renovado. Grava direto no D1 (tabela `notices`, não espelhada), então funciona em modo espelho. O banner da tela Transporte já lê `feed.end` do mesmo arquivo.
 - Push: gancho `Notify` em `src/metro-feed.ts` (chamado quando o aviso aparece ou muda de nível); sem VAPID ainda, é um no-op.
-- - Job `diesel-price` (M4): lê `prefs car.favorite` (`stationId`); sem favorito, pula (nota "sem posto favorito"). Faz 1 requisição à DGEG (`GetDadosPosto`, a mesma da tela Carro) e grava em `car_prices` (`source = 'cron'`, milésimos de euro inteiros) com a data que o posto comunicou à DGEG; chave (posto, data) com `DO NOTHING`: idempotente, e só vira linha nova quando o preço muda. `car_prices` é espelhada do v1, mas o sync só apaga o que ele gravou (`legacy_mirror`); linhas do Cron sobrevivem, e se o v1 tiver a mesma (posto, data) o sync sobrescreve com o mesmo valor (`source = 'legacy'`). Em modo espelho o job grava direto no D1 (não passa pelas rotas, que dão 409).
+- - Job `diesel-price` (M4): lê `prefs car.favorite` (`stationId`); sem favorito, pula (nota "sem posto favorito"). Faz 1 requisição à DGEG (`GetDadosPosto`, a mesma da tela Carro) e grava em `car_prices` (`source = 'cron'`, milésimos de euro inteiros) com a data que o posto comunicou à DGEG; chave (posto, data) com `DO NOTHING`: idempotente, e só vira linha nova quando o preço muda. `car_prices` é espelhada no modo espelho, mas o sync só apaga o que ele gravou (`legacy_mirror`); linhas do Cron sobrevivem. Em modo espelho o job grava direto no D1 (não passa pelas rotas, que dão 409).
   - Job `backup` (M5): só no domingo (UTC, `BACKUP_DAY`), despeja o D1 como JSON `{"tabela":[linhas]}` (mesma forma do `argos export`, sem `devices`, `pairing_codes`, `auth_failures`) em `backup/AAAA-MM-DD.json.gz` no R2 (binding `BACKUP`) e mantém só as 8 últimas. Memória: uma tabela por vez, 1000 linhas por consulta, comprimido em fluxo (`CompressionStream`); só o gzip fica em memória (teto de 24 MB; acima disso o job falha e avisa). O Cron tem 30 s de CPU; um banco pessoal cabe com folga. Sem o binding, pula (nota "sem R2").
   - Job `retention` (M12): apaga `write_audit` e `daily_stats` com mais de 90 dias.
 

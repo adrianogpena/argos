@@ -1,4 +1,4 @@
-# Argos v2: ensaio de migração (F10a), 2026-12-05
+# ensaio de migração (F10a), 2026-12-05
 
 Banco `argos-ensaio` (Worker `argos-api-ensaio`, versão a9e4ae7d). Nenhum dado é copiado para este arquivo.
 

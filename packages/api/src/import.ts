@@ -351,7 +351,7 @@ export const planRows = async (
   return { entity: group, stmts, counts };
 };
 
-// --- laudo de exames (formato do v1: member + exam + results) ---
+// --- laudo de exames (formato: member + exam + results) ---
 
 const num = z.union([z.number(), z.string().max(40)]);
 export const healthExamSchema = z.object({
@@ -524,7 +524,7 @@ export const importRoutes = (app: Hono<AppEnv>, now: Clock): void => {
       const apply = dryRun === false;
       // A rede UNIR é dado público que o espelho não traz nem sobrescreve: pode ser gravada antes da virada.
       if (apply && name !== 'unir-net' && !(await isLive(c.env.DB)))
-        return c.json(err('mirror_readonly', 'database is a mirror of v1; writes are disabled'), 409);
+        return c.json(err('mirror_readonly', 'database is in mirror mode; writes are disabled'), 409);
       const parsed = schema.safeParse(rest);
       if (!parsed.success) return c.json(err('validation', 'invalid import'), 400);
       const planned = await plan(c.env.DB, parsed.data, new Date(now()).toISOString(), c.get('deviceId'));

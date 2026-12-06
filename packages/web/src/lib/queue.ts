@@ -14,7 +14,7 @@ const KEY = 'queue';
 
 export const listQueue = async (): Promise<QueuedOp[]> => (await kvGet<QueuedOp[]>(KEY)) ?? [];
 
-/** Uma operação pendente por entidade: a nova substitui a anterior (como no v1). */
+/** Uma operação pendente por entidade: a nova substitui a anterior. */
 export const enqueue = async (op: Omit<QueuedOp, 'opId'>): Promise<QueuedOp> => {
   const full: QueuedOp = { ...op, opId: crypto.randomUUID() };
   const rest = (await listQueue()).filter((o) => o.entity !== op.entity);

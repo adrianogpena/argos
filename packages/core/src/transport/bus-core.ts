@@ -1,4 +1,4 @@
-// Lógica pura dos ônibus (sem DOM). Porte de lib/bus-core.js do v1, mesmo comportamento.
+// Lógica pura dos ônibus (sem DOM).
 
 // Respostas das APIs externas (STCP, UNIR) chegam sem esquema fixo.
 // biome-ignore lint/suspicious/noExplicitAny: JSON externo sem esquema
@@ -552,7 +552,7 @@ export function unirNext(days: { date: string; trips: UnirTrip[] }[], now: numbe
   }));
 }
 
-/** Objeto compatível com o v1 (`Core.x`). */
+/** Objeto de acesso agrupado (`Core.x`). */
 const Core = {
   lineArrivals,
   track,

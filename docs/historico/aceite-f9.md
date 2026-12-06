@@ -1,4 +1,4 @@
-# Argos v2: aceite da F9 (melhorias M2, M3, M4, M5, M12, M13)
+# aceite da F9 (melhorias M2, M3, M4, M5, M12, M13)
 
 Dados dos testes são fictícios. Nenhuma Action, migração ou Cron foi aplicada em produção: tudo abaixo está no código, local.
 

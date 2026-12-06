@@ -7,11 +7,11 @@ import type { AppEnv } from './types.js';
 export const isLive = async (db: D1): Promise<boolean> =>
   (await db.prepare("SELECT value FROM app_meta WHERE key = 'mode'").first<{ value: string }>())?.value === 'live';
 
-/** Enquanto o banco é espelho do v1, qualquer gravação feita na v2 seria sobrescrita pelo próximo `sync`. */
+/** Em modo espelho o banco é só leitura: qualquer gravação seria sobrescrita pelo próximo `sync`. */
 export const requireLive: MiddlewareHandler<AppEnv> = async (c, next) =>
   (await isLive(c.env.DB))
     ? next()
-    : c.json(err('mirror_readonly', 'database is a mirror of v1; writes are disabled'), 409);
+    : c.json(err('mirror_readonly', 'database is in mirror mode; writes are disabled'), 409);
 
 export const audit = (
   db: D1,

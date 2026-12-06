@@ -17,7 +17,7 @@ export const favoriteStation = (value: string | undefined): number | null => {
 /**
  * M4: grava em `car_prices` o preço do gasóleo do posto favorito (1 requisição à DGEG por dia).
  * A data é a que o posto comunicou à DGEG (a mesma que a tela Carro grava), então o preço só vira linha nova quando muda:
- * a chave (posto, data) torna o job idempotente. Grava direto no D1; `car_prices` é espelhada do v1 mas o sync só
+ * a chave (posto, data) torna o job idempotente. Grava direto no D1; `car_prices` é espelhada no modo espelho, mas o sync só
  * apaga o que ele mesmo gravou (legacy_mirror), então estas linhas (source 'cron') sobrevivem.
  */
 export const dieselPriceJob = (): Job => ({

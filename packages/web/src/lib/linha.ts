@@ -41,7 +41,7 @@ export const whereText = (
   maxBack: number,
 ): [string, string] => {
   switch (b.state) {
-    case 'arriving': // o core chama 'arriving'; o v1 comparava 'chegando' e nunca mostrava este texto
+    case 'arriving': // o core chama 'arriving'
       return ['Chegando agora', ''];
     case 'terminus':
       return ['Na primeira paragem', `sai de ${stops[0]?.name ?? ''} em ${b.nextMinutes} min`];

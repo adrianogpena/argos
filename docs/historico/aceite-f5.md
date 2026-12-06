@@ -1,4 +1,4 @@
-# Argos v2: aceite da F5 (Gastos e Cartão) e das fases anteriores
+# aceite da F5 (Gastos e Cartão) e das fases anteriores
 
 Cada linha de §2.4/§2.5/§2.8 do plano aponta para o código e para o teste que a cobre. Dados dos testes são fictícios.
 

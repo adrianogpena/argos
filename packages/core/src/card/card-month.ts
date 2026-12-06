@@ -352,7 +352,7 @@ export type CardPaymentPair = {
 /**
  * Perfil local: 0..7 dias de distância absoluta entre `valueDate` do cartão e a data do banco, valor igual,
  * só conta à ordem com descrição CARTAO.*CREDITO. `PROFILES.card_payment` de base exige banco depois do cartão
- * (janela sem `absolute`), o v1 aceitava os dois lados.
+ * (janela sem `absolute`); aqui vale os dois lados.
  */
 export const cardPaymentProfile: Profile = {
   ...PROFILES.card_payment,
@@ -364,7 +364,7 @@ const pad6 = (i: number): string => String(i).padStart(6, '0');
 
 /**
  * Liga cada pagamento do cartão (linha `payment` com `valueDate`) à saída da conta à ordem com o mesmo valor, até 7 dias de diferença.
- * Usa o motor `reconcile`; os ids são trocados por índices na ordem do v1 (cartão por `valueDate`, banco por data e `seq`) para o desempate ficar igual.
+ * Usa o motor `reconcile`; os ids são trocados por índices na ordem (cartão por `valueDate`, banco por data e `seq`) para o desempate ficar igual.
  */
 export function linkPayments(cardLines: readonly CardLineRecord[], bankLines: readonly BankLine[]) {
   const pays = cardLines.filter((l) => l.kind === 'payment').sort((a, b) => a.valueDate.localeCompare(b.valueDate));

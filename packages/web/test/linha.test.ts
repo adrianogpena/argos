@@ -48,7 +48,7 @@ describe('Transporte › linha (T-06, T-07)', () => {
     expect(clockOf({ clock: new Date(2026, 5, 10, 14, 30).toISOString(), minutes: 3 }, now)).toBe('14:30');
   });
 
-  it('textos de posição, inclusive "chegando" que o v1 nunca mostrava', () => {
+  it('textos de posição, inclusive "chegando"', () => {
     const stops = stcp.stops.map((x) => ({ id: x.stop_id, code: x.stop_code, name: x.stop_name }));
     const base = { stopsAway: 3, nextName: 'Praça Três', nextMinutes: 2 };
     expect(whereText({ ...base, state: 'arriving' }, stops, 15)).toEqual(['Chegando agora', '']);
@@ -83,7 +83,7 @@ describe('Transporte › linha (T-06, T-07)', () => {
 });
 
 describe('Transporte › API STCP (T-04) e cota', () => {
-  it('conta cada chamada e erros mantêm os tipos do v1', async () => {
+  it('conta cada chamada e erros mantêm os tipos', async () => {
     await stcpGet('/api/stops/EXA1/realtime');
     await stcpGet('/api/stops/EXA2/realtime');
     expect(calls).toEqual(['/api/stcp/stops/EXA1/realtime', '/api/stcp/stops/EXA2/realtime']);

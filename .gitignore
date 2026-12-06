@@ -1,6 +1,6 @@
 test/fixtures/
 
-# Personal data must never be committed. The vault holds it, not git.
+# Personal data must never be committed. The D1 database holds it, not git.
 .dev.vars
 .env
 .env.*
@@ -8,7 +8,6 @@ test/fixtures/
 backup-*.json
 data/*
 !data/public/
-vault/.wrangler/
 .wrangler/
 # Fila de prompts pendentes (podem conter dado pessoal; nunca no git)
 pendentes/

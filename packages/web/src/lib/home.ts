@@ -14,7 +14,7 @@ export interface HomeReport {
   car: { lastOdo: number; avgLPer100: number | null; lastConsumption: unknown };
 }
 
-/** Euros inteiros com o símbolo na frente, como o v1 (€ 78). */
+/** Euros inteiros com o símbolo na frente (€ 78). */
 export const euroRound = (cents: number): string => `€ ${eur0(cents)}`;
 
 /** Fração do mostrador do gasto: o mês contra o anterior (0 sem mês anterior). */

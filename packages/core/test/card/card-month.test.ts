@@ -322,7 +322,7 @@ describe('card-month', () => {
     expect(r.unmatchedBank.map((x) => x.id)).toEqual(['b3']);
   });
 
-  test('linkPayments: banco antes do cartão também liga (o v1 usava distância absoluta); 8 dias não', () => {
+  test('linkPayments: banco antes do cartão também liga; 8 dias não', () => {
     const r = linkPayments(
       [card('k1', 3000, '2030-03-10'), card('k2', 3000, '2030-03-30')],
       [
@@ -334,7 +334,7 @@ describe('card-month', () => {
     expect(r.unmatchedCard.map((x) => x.id)).toEqual(['k2']);
   });
 
-  test('linkPayments: empate de distância escolhe o primeiro por data e seq, como o v1', () => {
+  test('linkPayments: empate de distância escolhe o primeiro por data e seq', () => {
     const r = linkPayments(
       [card('k1', 3000, '2030-03-10')],
       [

@@ -1,9 +1,9 @@
 ---
 name: importar-extrato
-description: Lê extratos bancários (PDF, CSV ou texto; um mês ou vários meses num arquivo) e grava os gastos no Argos v2 (ferramentas MCP `expenses_*` e `bank_*`), com categoria, tipo e rótulo. Também revisa os gastos pendentes ("palpite: confira" e "Sem categoria"): pesquisa o nome do comerciante e confirma sozinha os de alta confiança. Cobre o extrato do cartão de crédito (`card_*`). Use quando o dono pedir para importar, ler, atualizar, lançar, revisar ou confirmar extrato(s)/gastos do banco ou do cartão na aba Gastos.
+description: Lê extratos bancários (PDF, CSV ou texto; um mês ou vários meses num arquivo) e grava os gastos no Argos (ferramentas MCP `expenses_*` e `bank_*`), com categoria, tipo e rótulo. Também revisa os gastos pendentes ("palpite: confira" e "Sem categoria"): pesquisa o nome do comerciante e confirma sozinha os de alta confiança. Cobre o extrato do cartão de crédito (`card_*`). Use quando o dono pedir para importar, ler, atualizar, lançar, revisar ou confirmar extrato(s)/gastos do banco ou do cartão na aba Gastos.
 ---
 
-# Importar extrato para o Argos v2
+# Importar extrato para o Argos
 
 A aba Gastos só mostra dados; **não tem importação**. Quem lê o extrato é você (Claude) e grava pelas ferramentas MCP `argos` (`mcp__argos__*`; a conexão e o token já estão no `.mcp.json`). **Autonomia: o dono não valida nada pessoalmente.** Você decide sozinha, com a qualidade de quem conhece cada comerciante (ou melhor, porque pesquisa), e **nunca devolve dúvida ao dono**. Quando de fato não há como descobrir o que foi, a resposta é **Outros** (ver "Três saídas"), confirmada, e não uma pergunta. Pergunte ao dono só o que é decisão dele e não fato (ex.: criar categoria nova que muda a lista dele); nunca "o que é isto?". Leia o CLAUDE.md do projeto antes: o repositório é público, então **nada do extrato (nem trecho, valor, nome, IBAN) vai para o git**, para esta skill, para testes ou para mensagem de commit. **Nunca peça, escreva nem registre o token.**
 

@@ -1,6 +1,6 @@
-# Argos v2: checklist da virada (F10b)
+# checklist da virada (F10b)
 
-Baseado no plano §8.4–8.7 e nos tempos medidos no ensaio (`docs/v2-aceite-f10a.md`). A virada só começa com **14 dias seguidos de parity verde** e o OK do dono para a data. Nada aqui foi executado em produção.
+Baseado no plano §8.4–8.7 e nos tempos medidos no ensaio (`docs/historico/aceite-f10a.md`). A virada só começa com **14 dias seguidos de parity verde** e o OK do dono para a data. Nada aqui foi executado em produção.
 
 ## Antes (dias anteriores)
 - [x] (dispensado pelo dono) `parity` diária verde há 14 dias (relatórios em `~/.argos/v2/parity/`). O `GET /v1/export` do v1 dá 503/1102 de forma intermitente: tentar com pausa, sem loop.

@@ -1,7 +1,7 @@
 import { ApiError, request } from './api.js';
 import { kvGet, kvSet } from './kv.js';
 
-/** Erros da STCP com os mesmos tipos do v1 (T-04): sem internet, tempo esgotado, resposta de erro ou fora do formato. */
+/** Erros da STCP com tipos próprios: sem internet, tempo esgotado, resposta de erro ou fora do formato. */
 export type StcpKind = 'offline' | 'timeout' | 'http' | 'parse';
 export class StcpError extends Error {
   constructor(

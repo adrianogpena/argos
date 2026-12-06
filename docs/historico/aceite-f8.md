@@ -1,4 +1,4 @@
-# Argos v2: aceite da F8 (Transporte e Início)
+# aceite da F8 (Transporte e Início)
 
 Cada linha de §2.1 (T-01 a T-32) e §2.2 (I-01 a I-08) do plano aponta para o código e para o teste que a cobre. Dados dos testes são fictícios (estações "Estação A/B/C", paragens `vng:101`/`vng:102` "Largo/Rua Exemplo", linha STCP `EX1` "Alameda Seis", fixtures em `packages/web/dev/fixtures/metro-net.json`, `bus-setup.json`, `stcp.json`, `home-report.json`). A UNIR e a STCP são simuladas no navegador (`page.route`, mock em `packages/web/dev/transport-mock.mjs`) e em `vi.stubGlobal('fetch')`.
 

@@ -2,9 +2,7 @@
 
 Leia este arquivo inteiro antes de mexer em qualquer coisa. O dono fala português (Brasil); converse e escreva as telas em português.
 
-O Argos é um painel pessoal (dashboard) para os dados do dia a dia do dono: Início, Transporte (ônibus STCP/UNIR e Metro), Carro, Gastos, Cartão, Saúde e Faturas. Nasceu como **Paragem** (app de ônibus) e virou **Argos** (o gigante de cem olhos).
-
-**A v2 substituiu a v1 em 2026-12-06 e a v1 foi desligada no mesmo dia**: Workers `vault`, `argos-proxy` e `paragem-proxy` e o KV `VAULT` apagados (o projeto Pages `argos` é a v2). A v1 (HTML/JS puro + cofre em KV) só existe como referência na tag `v1-final` e na branch `v1`; o último backup dela está em `~/.argos/v2/backups/v1-final-2026-12-06.json`.
+O Argos é um painel pessoal (dashboard) para os dados do dia a dia do dono: Início, Transporte (ônibus STCP/UNIR e Metro), Carro, Gastos, Cartão, Saúde e Faturas. O nome vem de **Argos**, o gigante de cem olhos.
 
 Os detalhes ficam em `docs/` (no repositório, para qualquer sessão ler). Abra só o arquivo do assunto em que for mexer:
 
@@ -17,7 +15,7 @@ Os detalhes ficam em `docs/` (no repositório, para qualquer sessão ler). Abra 
 | Faturas do mercado, QR fiscal, e-fatura | `docs/faturas.md` |
 | Testes | `docs/testes.md` |
 | Ideias futuras | `docs/ideias.md` |
-| Aceites de cada fase da v2 e a virada | `docs/v2-aceite-f*.md`, `docs/v2-virada-f10b.md` |
+| Histórico: aceites de cada fase e a virada para produção | `docs/historico/` |
 
 ## Regra número um: dados pessoais nunca entram no git
 
@@ -30,7 +28,7 @@ O repositório e o site são **públicos**. Portanto:
 - Se uma tarefa pedir dado pessoal real no código, pare e proponha guardar no banco.
 - **Nunca pedir, escrever, imprimir ou registrar token.** Credenciais ficam em `~/.argos/v2/*.env` (fora do git). Se precisar de uma, usar `request_credential`.
 
-## Arquitetura (v2)
+## Arquitetura
 
 TypeScript em monorepo npm (`packages/*`, escopo `@argos/*`):
 

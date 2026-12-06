@@ -12,5 +12,3 @@ npm run typecheck && npm test && npm run lint
 npm run web:build
 node packages/web/dev/mock-server.mjs   # dados fictícios, código de pareamento ABCD2345
 ```
-
-A versão anterior (HTML/JS puro com cofre em KV) está na tag `v1-final` e na branch `v1`.

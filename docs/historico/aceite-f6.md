@@ -1,10 +1,10 @@
-# Argos v2: aceite da F6 (Faturas)
+# aceite da F6 (Faturas)
 
 Cada linha de §2.7 do plano aponta para o código e para o teste que a cobre. Dados dos testes são fictícios (NIF `500000000`, "Mercado Exemplo", QR gerado só para o teste em `e2e/fixtures/qr-fiscal.png`).
 
 ## Comandos de verificação
 
-Os mesmos do aceite da F5 (`docs/v2-aceite-f5.md`): `npm run typecheck`, `npm run lint`, `npm run coverage`, `npm run parity`, `npm run web:build`, `E2E_CHANNEL=msedge npm run e2e`.
+Os mesmos do aceite da F5 (`docs/historico/aceite-f5.md`): `npm run typecheck`, `npm run lint`, `npm run coverage`, `npm run parity`, `npm run web:build`, `E2E_CHANNEL=msedge npm run e2e`.
 
 Resultado desta fase: typecheck limpo; biome sem erros (os 13 avisos já existiam: `argos.css`, `home-report.test.ts`, `fields.test.ts`); 511 testes (68 arquivos) e cobertura acima dos mínimos (linhas 89,6%); parity 99 testes verdes; rota `Faturas` com 16,5 KB gz (limite 40); e2e 13 testes (6 novos, de Faturas).
 

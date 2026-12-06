@@ -1,4 +1,4 @@
-// Pages Function: repassa /api/* do site para a API v2 (Worker argos-api), mantendo a mesma origem.
+// Pages Function: repassa /api/* do site para a API (Worker argos-api), mantendo a mesma origem.
 // O navegador só fala com o próprio site (CSP connect-src 'self'); o token do aparelho segue no cabeçalho Authorization.
 export const UPSTREAM = 'https://argos-api.adrianogpena.workers.dev';
 

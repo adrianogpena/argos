@@ -125,7 +125,7 @@ describe('itens do talão (PUT refaz) e apagar', () => {
     expect(count(h, 'SELECT count(*) AS n FROM links')).toBe(0);
   });
 
-  it('aceita diferença de 1 centavo como o v1 e guarda talão de PDF ao apagar a fatura', async () => {
+  it('aceita diferença de 1 centavo e guarda talão de PDF ao apagar a fatura', async () => {
     const { h, send, qr } = await setup();
     await qr(QR);
     expect((await send(`/api/fiscal-docs/${QR_ID}/items`, 'PUT', { items: items(500, 501) })).status).toBe(201);

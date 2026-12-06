@@ -1,10 +1,10 @@
-# Argos v2: aceite da F7 (Carro e Saúde)
+# aceite da F7 (Carro e Saúde)
 
 Cada linha de §2.3 e §2.6 do plano aponta para o código e para o teste que a cobre. Dados dos testes são fictícios (postos "Posto Exemplo", pessoas "Ana Exemplo" e "Rex Exemplo", fixtures em `packages/web/dev/fixtures/car.json` e `health.json`). O DGEG é simulado no navegador (`page.route`) e em `vi.stubGlobal('fetch')`.
 
 ## Comandos de verificação
 
-Os mesmos do aceite da F5 (`docs/v2-aceite-f5.md`): `npm run typecheck`, `npm run lint`, `npm run coverage`, `npm run parity`, `npm run web:build`, `E2E_CHANNEL=msedge npm run e2e`.
+Os mesmos do aceite da F5 (`docs/historico/aceite-f5.md`): `npm run typecheck`, `npm run lint`, `npm run coverage`, `npm run parity`, `npm run web:build`, `E2E_CHANNEL=msedge npm run e2e`.
 
 Resultado desta fase: typecheck limpo; biome sem erros (13 avisos, os mesmos de antes: `argos.css`, `home-report.test.ts`, `fields.test.ts`); 562 testes (74 arquivos); parity 99 testes verdes; rotas `Carro` 18,2 KB gz e `Saude` 13,8 KB gz (limite 40); e2e 23 testes (10 novos, de Carro e Saúde), três execuções seguidas sem falha; testes do v1 (`test/*.test.mjs`) todos verdes.
 
