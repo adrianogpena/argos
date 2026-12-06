@@ -1102,6 +1102,35 @@ input[type="range"] {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+@media (max-width: 700px) {
+  .panel.sched .bus {
+    grid-template-columns: 64px 1fr;
+    gap: 6px 12px;
+  }
+  .panel.sched .bus .right {
+    grid-column: 1 / -1;
+    text-align: left;
+    padding-top: 6px;
+    border-top: 1px dashed var(--track);
+  }
+  .panel.sched .bus .dest {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 0;
+  }
+  .panel.sched .bus .dest .dn {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .panel.sched .bus .dest .dt {
+    flex: none;
+    font-weight: 600;
+  }
+  .panel.sched .bus .min {
+    font-size: 30px;
+  }
+}
 .lnum {
   display: inline-block;
   padding: 0 6px;

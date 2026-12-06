@@ -209,7 +209,7 @@ const sepAt = (i: number): string | null => {
         {#if shown.length}
           <div class="right">
             {#each shown as a (a.id)}
-              <div class="clock">{lab(a.id)} {#if a.arrAt == null}<small>fim da linha</small>{:else}{a.mode !== 'direct' ? '≈' : ''}{hm(a.arrAt)} <small>{a.rideMin} min</small>{/if}</div>
+              <div class="clock dest"><span class="dn">{lab(a.id)}</span> <span class="dt">{#if a.arrAt == null}<small>fim da linha</small>{:else}{a.mode !== 'direct' ? '≈' : ''}{hm(a.arrAt)} <small>{a.rideMin} min</small>{/if}</span></div>
             {/each}
             {#if all.length > MAXSHOW}
               <button type="button" class="chip" aria-expanded={expanded} onclick={() => toggle(rk)}>{expanded ? 'menos' : `+${all.length - MAXSHOW}`}</button>
