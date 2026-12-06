@@ -74,7 +74,7 @@ export const request = async <T>(path: string, opts: RequestOptions = {}): Promi
   try {
     const init: RequestInit = { method: opts.method ?? 'GET', headers };
     if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
-    if (opts.signal) init.signal = opts.signal;
+    init.signal = opts.signal ?? AbortSignal.timeout(20_000);
     res = await fetch(path, init);
   } catch {
     throw new ApiError('network', 0, 'Sem conexão com o servidor.');

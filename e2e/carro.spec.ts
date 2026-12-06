@@ -160,3 +160,13 @@ test('DGEG fora do ar: aviso sem quebrar a tela', async ({ page }) => {
   await expect(page.getByText('Não consegui consultar o preço agora.')).toBeVisible();
   await expect(page.locator('.tiles')).toContainText('Odômetro');
 });
+
+test('espelho: o Resumo aparece mesmo quando preços e portagens não respondem', async ({ page }) => {
+  await mockDgeg(page);
+  await pair(page, MIRROR);
+  await page.route('**/api/car/prices**', () => new Promise(() => undefined));
+  await page.route('**/api/car/tolls**', () => new Promise(() => undefined));
+  await page.goto(`${MIRROR}/carro`);
+  await expect(page.locator('.tiles')).toContainText('Odômetro');
+  await expect(page.getByText('Carregando…')).toHaveCount(0);
+});

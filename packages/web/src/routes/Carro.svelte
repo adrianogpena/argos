@@ -61,10 +61,12 @@ const load = async (): Promise<void> => {
     if (s.error) error = messageFor(s.error);
     else if (!s.loading) error = '';
   };
-  await Promise.all([
+  const core = Promise.all([
     swr('car.fuel', () => request<{ items: FuelItem[] }>('/api/car/fuel'), ok((d) => (fuels = d.items))),
     swr('car.service', () => request<{ items: ServiceItem[] }>('/api/car/service'), ok((d) => (services = d.items))),
     swr('car.status', () => request<{ items: StatusItem[] }>('/api/car/status'), ok((d) => (statuses = d.items))),
+  ]);
+  const extra = Promise.all([
     swr('car.tolls', () => request<{ items: TollItem[] }>('/api/car/tolls?months=6'), ok((d) => (tolls = d.items))),
     swr(
       'car.prices',
@@ -88,7 +90,9 @@ const load = async (): Promise<void> => {
       }),
     ),
   ]);
+  await core;
   if (id === loaded) loading = false;
+  await extra;
 };
 
 $effect(() => {
