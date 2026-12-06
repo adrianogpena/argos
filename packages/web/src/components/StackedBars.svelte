@@ -63,7 +63,7 @@ const offsets = (g: Group): number[] => {
   <svg class="chart" viewBox={`0 0 ${W} ${H}`} role="group" aria-label={title}>
     <title>{title}</title>
     <line class="grid" x1={PAD.l} x2={W - PAD.r} y1={H - PAD.b} y2={H - PAD.b} />
-    {#each groups as g, i (g.label)}
+    {#each groups as g, i (i)}
       {@const x = PAD.l + i * slot}
       {@const offs = offsets(g)}
       <g

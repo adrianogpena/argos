@@ -116,3 +116,15 @@ describe('CategorySelect', () => {
     expect(screen.getByLabelText('Nova categoria')).toBeTruthy();
   });
 });
+
+describe('rótulos repetidos', () => {
+  it('BarChart desenha todas as barras quando dois rótulos são iguais', () => {
+    const items = [
+      { label: '01/11', value: 3 },
+      { label: '01/11', value: 4 },
+      { label: '02/11', value: 5 },
+    ];
+    const { container } = render(BarChart, { items, title: 'Consumo' });
+    expect(container.querySelectorAll('.mb')).toHaveLength(3);
+  });
+});

@@ -54,7 +54,7 @@ const full = (p: Pt) => `${p.label}: ${p.text ?? p.value}`;
       <path class="lc-area" d={area} />
       <path class="lc-line" d={path} />
     {/if}
-    {#each points as p, i (p.label)}
+    {#each points as p, i (i)}
       <g
         bind:this={dots[i]}
         class="mb"

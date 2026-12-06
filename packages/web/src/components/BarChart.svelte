@@ -54,7 +54,7 @@ const full = (b: Bar) => `${b.label}: ${b.text ?? b.value}${unit}`;
   <svg class="chart" viewBox={`0 0 ${W} ${H}`} role="group" aria-label={title}>
     <title>{title}</title>
     <line class="grid" x1={PAD.l} x2={W - PAD.r} y1={H - PAD.b} y2={H - PAD.b} />
-    {#each items as b, i (b.label)}
+    {#each items as b, i (i)}
       {@const x = PAD.l + i * slot}
       <g
         bind:this={groups[i]}
