@@ -104,10 +104,10 @@ const linkReceipts = async (rest: string[]): Promise<void> => {
   if (!apply) return;
   let linked = 0;
   const skipped: string[] = [];
-  for (let i = 0; i < plan.matches.length; i += 500) {
-    const links = plan.matches.slice(i, i + 500).map((m) => ({ receiptId: m.receiptId, docId: m.docId }));
+  for (let i = 0; i < plan.matches.length; i += 100) {
+    const links = plan.matches.slice(i, i + 100).map((m) => ({ receiptId: m.receiptId, docId: m.docId }));
     const r = await send('POST', '/api/receipts/fiscal-links', { token, body: { links } });
-    if (!r.ok) throw new Error(`a API respondeu ${r.status} no lote ${i / 500 + 1}`);
+    if (!r.ok) throw new Error(`a API respondeu ${r.status} no lote ${i / 100 + 1}`);
     const j = (await r.json()) as { linked: number; skipped: { receiptId: string; reason: string }[] };
     linked += j.linked;
     skipped.push(...j.skipped.map((x) => `${x.receiptId}: ${x.reason}`));
