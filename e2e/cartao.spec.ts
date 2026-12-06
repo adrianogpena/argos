@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { MIRROR, pair } from './helpers.js';
+import { APP, pair } from './helpers.js';
 
 test('Cartão: alterna os modos e abre Meu plano e Histórico', async ({ page }) => {
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/cartao/situacao`);
+  await pair(page, APP);
+  await page.goto(`${APP}/cartao/situacao`);
   const chips = page.getByRole('group', { name: 'Quanto pagar por mês' }).getByRole('button');
   await expect(chips).toHaveCount(2);
   await chips.nth(1).click();

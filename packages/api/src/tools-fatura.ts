@@ -12,18 +12,17 @@ import {
 } from '@argos/core/documents';
 import { type Expense, isMonth } from '@argos/core/money';
 import { z } from 'zod';
-import type { D1, Stmt } from './d1.js';
+import type { Stmt } from './d1.js';
 import { loadExpenses } from './expenses.js';
 import { expensesAround, linkStmt, takenTargets } from './fatura-link.js';
 import { receiptStmts } from './fatura-writes.js';
 import { all } from './modules.js';
 import type { Tool } from './tools.js';
-import { audit, isLive, updateClassification } from './write.js';
+import { audit, updateClassification } from './write.js';
 
 const month = z.string().refine(isMonth, 'use AAAA-MM');
 const applyFlag = { apply: z.boolean().default(false) };
 const tool = <S extends z.ZodType>(t: Tool<S>): Tool => t as unknown as Tool;
-const MIRROR = 'mirror_readonly: banco em modo espelho; nada foi gravado';
 const MAX_TEXT = 60_000;
 const MAX_STMTS = 1500;
 type BuiltOk = {
@@ -33,10 +32,6 @@ type BuiltOk = {
   rec: ReturnType<typeof receiptRecords>;
 };
 type Built = BuiltOk | { file: string | null; error: string };
-
-const requireLiveApply = async (db: D1, apply: boolean) => {
-  if (apply && !(await isLive(db))) throw new Error(MIRROR);
-};
 
 export const FATURA_TOOLS: Tool[] = [
   tool({
@@ -58,7 +53,6 @@ export const FATURA_TOOLS: Tool[] = [
     }),
     readOnly: false,
     run: async (a, { db, now, deviceId }) => {
-      await requireLiveApply(db, a.apply);
       const built = a.items.map((it): Built => {
         const parsed = parseReceipt(it.text);
         if (!parsed) return { file: it.file ?? null, error: 'parse: talão não reconhecido' };
@@ -167,7 +161,6 @@ export const FATURA_TOOLS: Tool[] = [
     }),
     readOnly: false,
     run: async (a, { db, now, deviceId }) => {
-      await requireLiveApply(db, a.apply);
       const where = `category = ? ${a.match ? 'AND instr(lower(name), lower(?)) > 0' : ''} AND (need <> ? OR auto = 1)`;
       const args = [a.category, ...(a.match ? [a.match] : []), a.need];
       const n =
@@ -200,7 +193,6 @@ export const FATURA_TOOLS: Tool[] = [
     schema: z.object({ profile: z.enum(['receipt', 'qr', 'efatura']), month: month.optional(), ...applyFlag }),
     readOnly: false,
     run: async (a, { db, now, deviceId }) => {
-      await requireLiveApply(db, a.apply);
       const isReceipt = a.profile === 'receipt';
       const docTable = isReceipt ? 'receipts' : 'fiscal_docs';
       const kind = isReceipt ? 'receipt' : 'fiscal_doc';
@@ -279,7 +271,6 @@ export const FATURA_TOOLS: Tool[] = [
     schema: z.object({ ...applyFlag }),
     readOnly: false,
     run: async (a, { db, now, deviceId }) => {
-      await requireLiveApply(db, a.apply);
       const fuels = await all<{ id: string; date: string; totalCents: number; station: string | null }>(
         db,
         'SELECT id, date, total_cents AS totalCents, station FROM car_fuel WHERE total_cents > 0 ORDER BY date',

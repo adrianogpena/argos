@@ -1,7 +1,6 @@
 <script lang="ts">
 import { type FuelItem, fuelSubtitle, sortedFuels } from '../../lib/carro.js';
 import { dateBR, km } from '../../lib/format.js';
-import { readonly } from '../../lib/session.svelte.js';
 
 let {
   fuels,
@@ -17,12 +16,10 @@ const list = $derived(sortedFuels(fuels));
     {#each list as f (f.id)}
       <li>
         <div class="main"><span class="num">{km(f.odometer)} km</span> · {dateBR(f.date)}<div class="sub">{fuelSubtitle(f)}</div></div>
-        {#if !readonly()}
-          <div class="acts">
-            <button type="button" onclick={() => onedit(f)}>Editar</button>
-            <button type="button" class="del" onclick={() => ondelete(f)}>Apagar</button>
-          </div>
-        {/if}
+        <div class="acts">
+          <button type="button" onclick={() => onedit(f)}>Editar</button>
+          <button type="button" class="del" onclick={() => ondelete(f)}>Apagar</button>
+        </div>
       </li>
     {:else}
       <li class="mu">Nenhum abastecimento.</li>

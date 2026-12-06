@@ -1,15 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { harness } from './helpers.js';
 
-const live = (h: ReturnType<typeof harness>) =>
-  h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
-
 afterEach(() => vi.unstubAllGlobals());
 
 describe('unir-net', () => {
   it('importa por dryRun, aplica, substitui e lista', async () => {
     const h = harness();
-    live(h);
     const cli = await h.addDevice('cli');
     const app = await h.addDevice('app');
     const records = [
@@ -33,24 +29,6 @@ describe('unir-net', () => {
     };
     expect(got.records.map((r) => r.id)).toEqual(['line-100-0', 'meta']);
     expect(got.records[1]?.built).toBe('2026-12-02');
-  });
-
-  it('grava mesmo em modo espelho (dado público fora do espelho), mas as outras rotas continuam bloqueadas', async () => {
-    const h = harness();
-    const cli = await h.addDevice('cli');
-    const ok = await h.req('/api/import/unir-net', {
-      method: 'POST',
-      token: cli.token,
-      body: { records: [{ id: 'meta', built: '2026-12-05' }], dryRun: false },
-    });
-    expect(ok.status).toBe(200);
-    expect(((await ok.json()) as { applied: boolean }).applied).toBe(true);
-    const other = await h.req('/api/import/expenses', {
-      method: 'POST',
-      token: cli.token,
-      body: { entries: [], dryRun: false },
-    });
-    expect(other.status).toBe(409);
   });
 
   it('rejeita ids repetidos e exige login', async () => {

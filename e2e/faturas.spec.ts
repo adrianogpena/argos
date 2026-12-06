@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { LIVE, MIRROR, pair } from './helpers.js';
+import { APP, APP_RW, pair } from './helpers.js';
 
 const QR_FILE = join(process.cwd(), 'e2e', 'fixtures', 'qr-fiscal.png');
 const QR_B64 = readFileSync(QR_FILE).toString('base64');
@@ -73,9 +73,9 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-05T10:00:00'));
 });
 
-test('espelho: lista as faturas do mês sem câmera nem botões de escrita', async ({ page }) => {
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/faturas`);
+test('lista as faturas do mês', async ({ page }) => {
+  await pair(page, APP);
+  await page.goto(`${APP}/faturas`);
   await expect(page.getByRole('heading', { name: 'Faturas', level: 1 })).toBeVisible();
   await expect(page.getByText('valores do QR não fecham')).toBeVisible();
   await expect(page.getByText('5 itens')).toBeVisible();
@@ -86,17 +86,14 @@ test('espelho: lista as faturas do mês sem câmera nem botões de escrita', asy
   await expect(nav.getByRole('link', { name: 'Faturas' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('Faturas', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('sem NIF (consumidor final)').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Abrir câmera' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Apagar' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Ler itens/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'e-fatura' }).click();
   await expect(page.getByText('FR EXEMPLO/3')).toBeVisible();
   await expect(page.getByText('FT EXEMPLO/1')).toHaveCount(0);
 });
 
-test('espelho: aba Mercado mostra o relatório do mês', async ({ page }) => {
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/faturas/mercado`);
+test('aba Mercado mostra o relatório do mês', async ({ page }) => {
+  await pair(page, APP);
+  await page.goto(`${APP}/faturas/mercado`);
   await expect(page.getByRole('heading', { name: /Mercado em Dezembro/ })).toBeVisible();
   await expect(page.getByText('3 talões').first()).toBeVisible();
   await expect(page.getByText('1 talão(ões) sem gasto ligado em Gastos.')).toBeVisible();
@@ -110,8 +107,8 @@ test.describe('ao vivo, em sequência', () => {
   test('câmera falsa lê o QR, salva, fecha a câmera e não altera Gastos (decisões 9 e 10)', async ({ page }) => {
     await page.addInitScript(FAKE_CAMERA);
     const seen = watch(page);
-    await pair(page, LIVE);
-    await page.goto(`${LIVE}/faturas`);
+    await pair(page, APP_RW);
+    await page.goto(`${APP_RW}/faturas`);
     await page.getByRole('button', { name: 'Abrir câmera' }).click();
     await expect(page.locator('p.msg', { hasText: 'Salva ✓' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'Abrir câmera' })).toBeVisible();
@@ -136,8 +133,8 @@ test.describe('ao vivo, em sequência', () => {
   });
 
   test('a mesma fatura por foto é recusada como repetida', async ({ page }) => {
-    await pair(page, LIVE);
-    await page.goto(`${LIVE}/faturas`);
+    await pair(page, APP_RW);
+    await page.goto(`${APP_RW}/faturas`);
     await page.locator('#fat-file').setInputFiles(QR_FILE);
     await expect(page.locator('p.msg', { hasText: 'Esta fatura já estava salva.' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('dialog')).toBeHidden();
@@ -145,8 +142,8 @@ test.describe('ao vivo, em sequência', () => {
 
   test('Ler itens: a foto fica no aparelho e só os itens conferidos são enviados (decisão 7)', async ({ page }) => {
     await page.route('**/ocr/tesseract.min.js', (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_TESSERACT }));
-    await pair(page, LIVE);
-    await page.goto(`${LIVE}/faturas`);
+    await pair(page, APP_RW);
+    await page.goto(`${APP_RW}/faturas`);
     const seen = watch(page);
     const card = page.locator('li', { hasText: 'Padaria Exemplo' });
     await card.getByRole('button', { name: 'Ler itens' }).click();
@@ -176,7 +173,7 @@ test.describe('ao vivo, em sequência', () => {
     expect(ocr.img).toBe('HTMLCanvasElement');
     expect(Object.values(ocr.opts).every((v) => v.startsWith('/ocr'))).toBe(true);
 
-    const origin = new URL(LIVE).origin;
+    const origin = new URL(APP_RW).origin;
     expect(seen.every((s) => new URL(s.url).origin === origin)).toBe(true);
     const sent = seen.filter((s) => s.method !== 'GET');
     expect(sent.map((s) => `${s.method} ${new URL(s.url).pathname}`)).toEqual([
@@ -189,8 +186,8 @@ test.describe('ao vivo, em sequência', () => {
   });
 
   test('apagar pede confirmação e tira a fatura da lista', async ({ page }) => {
-    await pair(page, LIVE);
-    await page.goto(`${LIVE}/faturas`);
+    await pair(page, APP_RW);
+    await page.goto(`${APP_RW}/faturas`);
     const card = page.locator('li', { hasText: 'Padaria Exemplo' });
     let asked = '';
     page.once('dialog', (d) => {

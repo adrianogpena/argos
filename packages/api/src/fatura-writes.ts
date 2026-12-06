@@ -7,7 +7,7 @@ import type { D1, Stmt } from './d1.js';
 import { err } from './errors.js';
 import { expensesAround, linkStmt, takenTargets } from './fatura-link.js';
 import type { AppEnv, Clock } from './types.js';
-import { audit, requireLive } from './write.js';
+import { audit } from './write.js';
 
 const WRITERS = ['app', 'admin'];
 const isoDate = z.string().refine((s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)), 'AAAA-MM-DD');
@@ -264,7 +264,7 @@ export const faturaWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
   app.use('/api/fiscal-docs/:id/items', async (c, next) => requireScope(...WRITERS)(c, next));
   app.use('/api/receipts/fiscal-links', async (c, next) => requireScope(...WRITERS, 'cli')(c, next));
 
-  app.post('/api/receipts/fiscal-links', requireLive, async (c) => {
+  app.post('/api/receipts/fiscal-links', async (c) => {
     const p = fiscalLinksSchema.safeParse(await c.req.json().catch(() => null));
     if (!p.success) return c.json(err('validation', 'invalid links'), 400);
     const db = c.env.DB;
@@ -304,7 +304,7 @@ export const faturaWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     return c.json({ ok: true, linked: used.size, skipped });
   });
 
-  app.post('/api/fiscal-docs', requireLive, async (c) => {
+  app.post('/api/fiscal-docs', async (c) => {
     const p = fiscalDocSchema.safeParse(await c.req.json().catch(() => null));
     if (!p.success) return c.json(err('validation', 'invalid fiscal doc'), 400);
     const d = p.data;
@@ -321,7 +321,7 @@ export const faturaWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
   });
 
   /** Fatura lida pela câmera: o servidor lê o QR, confere, grava e liga ao gasto. Gastos nunca é alterado (decisão 10). */
-  app.post('/api/fiscal-docs/qr', requireLive, async (c) => {
+  app.post('/api/fiscal-docs/qr', async (c) => {
     const p = qrSchema.safeParse(await c.req.json().catch(() => null));
     if (!p.success) return c.json(err('validation', 'invalid qr'), 400);
     let q: ReturnType<typeof parseQr>;
@@ -377,7 +377,7 @@ export const faturaWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     return c.json({ ok: true, id: q.id, check: q.check, expenseId: hit?.targetId ?? null }, 201);
   });
 
-  app.delete('/api/fiscal-docs/:id', requireLive, async (c) => {
+  app.delete('/api/fiscal-docs/:id', async (c) => {
     const db = c.env.DB;
     const id = c.req.param('id');
     const before = await db.prepare('SELECT * FROM fiscal_docs WHERE id = ?').bind(id).first();
@@ -396,6 +396,6 @@ export const faturaWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     return c.json({ ok: true });
   });
 
-  app.post('/api/fiscal-docs/:id/items', requireLive, (c) => saveItems(c, now, false));
-  app.put('/api/fiscal-docs/:id/items', requireLive, (c) => saveItems(c, now, true));
+  app.post('/api/fiscal-docs/:id/items', (c) => saveItems(c, now, false));
+  app.put('/api/fiscal-docs/:id/items', (c) => saveItems(c, now, true));
 };

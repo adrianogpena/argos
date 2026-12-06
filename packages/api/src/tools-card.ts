@@ -18,14 +18,13 @@ import { inChunks } from './import.js';
 import { toStatement } from './modules.js';
 import { BANK_COLS, type BankLineRow, toBankLine } from './rows.js';
 import type { Tool } from './tools.js';
-import { audit, ensureCategory, isLive } from './write.js';
+import { audit, ensureCategory } from './write.js';
 
 const month = z.string().refine(isMonth, 'use AAAA-MM');
 const applyFlag = { apply: z.boolean().default(false) };
 const tool = <S extends z.ZodType>(t: Tool<S>): Tool => t as unknown as Tool;
 const MAX_WRITES = 500;
 const MAX_TEXT = 200_000;
-const MIRROR = 'mirror_readonly: banco em modo espelho; nada foi gravado';
 
 type StmtDb = Parameters<typeof toStatement>[0];
 const STMT_COLS =
@@ -180,7 +179,6 @@ export const MONEY_TOOLS: Tool[] = [
       const to = a.undo ? MONTH_STATUS.pending : MONTH_STATUS.validated;
       const plan = { applied: false, to, check };
       if (!a.apply) return plan;
-      if (!(await isLive(db))) throw new Error(MIRROR);
       if (!a.undo && !check.ok) throw new Error('validation: as conferências do extrato não fecham; nada foi gravado');
       const at = new Date(now()).toISOString();
       await db.batch([
@@ -243,7 +241,6 @@ export const MONEY_TOOLS: Tool[] = [
       }
       const plan = { applied: false, items };
       if (!a.apply) return plan;
-      if (!(await isLive(db))) throw new Error(MIRROR);
       if (totalLines > MAX_WRITES) throw new Error(`limit: ${totalLines} linhas; máximo ${MAX_WRITES} por chamada`);
       const at = new Date(now()).toISOString();
       const json = (v: unknown) => (v === null || v === undefined ? null : JSON.stringify(v));
@@ -351,7 +348,6 @@ export const MONEY_TOOLS: Tool[] = [
         unmatchedRefunds: unmatchedRefunds.length,
       };
       if (!a.apply || !built.records.length) return plan;
-      if (!(await isLive(db))) throw new Error(MIRROR);
       if (built.records.length > MAX_WRITES)
         throw new Error(`limit: ${built.records.length} gastos; máximo ${MAX_WRITES} por chamada`);
       const at = new Date(now()).toISOString();
@@ -448,7 +444,6 @@ export const MONEY_TOOLS: Tool[] = [
         skipPreserved: recs.filter((r) => r.skip).length,
       };
       if (!a.apply || !changed.length) return plan;
-      if (!(await isLive(db))) throw new Error(MIRROR);
       if (changed.length > MAX_WRITES)
         throw new Error(`limit: ${changed.length} entradas; máximo ${MAX_WRITES} por chamada (repita para o restante)`);
       const at = new Date(now()).toISOString();

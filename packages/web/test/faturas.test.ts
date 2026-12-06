@@ -16,7 +16,6 @@ import {
 import { saveItems } from '../src/lib/faturas-write.js';
 import { readReceiptText } from '../src/lib/ocr.js';
 import { createDedupe } from '../src/lib/scan.js';
-import { session } from '../src/lib/session.svelte.js';
 import Lista from '../src/routes/faturas/Lista.svelte';
 
 const h = vi.hoisted(() => ({
@@ -131,14 +130,13 @@ describe('Faturas › lógica da tela', () => {
     expect(monthTotals(docs)).toEqual({ count: 2, totalCents: 1500 });
   });
 
-  it('mensagens de erro ao salvar: repetida, já com itens, espelho', () => {
+  it('mensagens de erro ao salvar: repetida, já com itens', () => {
     const conflict = (reason: string, store?: string) =>
       new ApiError('conflict', 409, 'x', undefined, { reason, ...(store ? { store } : {}) });
     expect(saveErrorText(conflict('duplicate'))).toBe('Esta fatura já estava salva.');
     expect(saveErrorText(conflict('has_receipt', 'Loja Exemplo'))).toBe(
       'Já importada com itens (Loja Exemplo): não salvei.',
     );
-    expect(saveErrorText(new ApiError('mirror_readonly', 409, 'x'))).toContain('somente leitura');
     expect(saveErrorText(new ApiError('validation', 400, 'Falta o campo obrigatório A'))).toBe(
       'Falta o campo obrigatório A',
     );
@@ -261,10 +259,6 @@ describe('Faturas › tela da lista (decisão 9: uma fatura por vez)', () => {
     h.saved.length = 0;
     h.stop.mockClear();
     h.onText = undefined;
-    session.mode = 'live';
-  });
-  afterEach(() => {
-    session.mode = 'mirror';
   });
 
   const open = async () => {

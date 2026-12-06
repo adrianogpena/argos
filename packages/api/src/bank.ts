@@ -6,7 +6,7 @@ import type { D1 } from './d1.js';
 import { err } from './errors.js';
 import { BANK_COLS, type BankLineRow, EXPENSE_COLS, type ExpenseRow, toBankLine, toExpense } from './rows.js';
 import type { AppEnv, Clock } from './types.js';
-import { audit, requireLive } from './write.js';
+import { audit } from './write.js';
 
 type MonthRow = { month: string; status: string; validated_at: string | null; note: string | null; rev: number };
 
@@ -109,7 +109,7 @@ export const validateMonth = async (
 };
 
 export const bankRoutes = (app: Hono<AppEnv>, now: Clock): void => {
-  app.post('/api/bank/months/:m/validate', requireScope('app', 'admin'), requireLive, async (c) => {
+  app.post('/api/bank/months/:m/validate', requireScope('app', 'admin'), async (c) => {
     const stmt = c.req.param('m');
     const p = z
       .object({

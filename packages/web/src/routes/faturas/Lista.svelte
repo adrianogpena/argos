@@ -27,7 +27,6 @@ import { removeDoc, saveMerchant, savePerson, saveQr, type QrSaved } from '../..
 import { dayBR, eur } from '../../lib/format.js';
 import { swr } from '../../lib/query.js';
 import { cameraErrorText, type Camera, createDedupe, decodePhoto, startCamera } from '../../lib/scan.js';
-import { readonly } from '../../lib/session.svelte.js';
 import Itens from './Itens.svelte';
 
 let { month = $bindable() }: { month: string } = $props();
@@ -278,36 +277,34 @@ const openItems = (d: FiscalDoc): void => {
 const guess = (d: FiscalDoc): string => (!d.expenseId ? (merchantOf(merchants, d.nif)?.category ?? '') : '');
 </script>
 
-{#if !readonly()}
-  <div class="panel stack">
-    <h2>Ler QR da fatura</h2>
-    <div class="scan" hidden={!scanning}>
-      <video bind:this={video} playsinline muted aria-label="Imagem da câmera"><track kind="captions" /></video>
-      <div class="hud {hud.kind}" role="status">{hud.text}</div>
-    </div>
-    <div class="row">
-      {#if !scanning}
-        <button class="btn" type="button" onclick={openCam}>Abrir câmera</button>
-      {:else}
-        <button class="btn ghost" type="button" onclick={() => { stopCam(); say = { text: '', kind: '' }; }}>Parar</button>
-      {/if}
-      <label class="btn ghost" for="fat-file">Enviar foto</label>
-      <input id="fat-file" type="file" accept="image/*" capture="environment" hidden onchange={onPhoto} />
-    </div>
-    <p class="msg {say.kind}" role="status">{say.text}</p>
-    <p class="tag">Cada QR válido é salvo na hora e a câmera fecha. Depois, use "Ler itens" para fotografar o talão.</p>
+<div class="panel stack">
+  <h2>Ler QR da fatura</h2>
+  <div class="scan" hidden={!scanning}>
+    <video bind:this={video} playsinline muted aria-label="Imagem da câmera"><track kind="captions" /></video>
+    <div class="hud {hud.kind}" role="status">{hud.text}</div>
   </div>
+  <div class="row">
+    {#if !scanning}
+      <button class="btn" type="button" onclick={openCam}>Abrir câmera</button>
+    {:else}
+      <button class="btn ghost" type="button" onclick={() => { stopCam(); say = { text: '', kind: '' }; }}>Parar</button>
+    {/if}
+    <label class="btn ghost" for="fat-file">Enviar foto</label>
+    <input id="fat-file" type="file" accept="image/*" capture="environment" hidden onchange={onPhoto} />
+  </div>
+  <p class="msg {say.kind}" role="status">{say.text}</p>
+  <p class="tag">Cada QR válido é salvo na hora e a câmera fecha. Depois, use "Ler itens" para fotografar o talão.</p>
+</div>
 
-  {#if last}
-    <div class="panel stack found">
-      <h2>Última lida</h2>
-      {@render line(last)}
-      <div class="actions">
-        <button class="btn ghost" type="button" onclick={() => last && undo(last)}>Desfazer</button>
-        <button class="btn" type="button" onclick={() => last && openItems(last)}>Ler itens</button>
-      </div>
+{#if last}
+  <div class="panel stack found">
+    <h2>Última lida</h2>
+    {@render line(last)}
+    <div class="actions">
+      <button class="btn ghost" type="button" onclick={() => last && undo(last)}>Desfazer</button>
+      <button class="btn" type="button" onclick={() => last && openItems(last)}>Ler itens</button>
     </div>
-  {/if}
+  </div>
 {/if}
 
 <div class="panel stack">
@@ -326,14 +323,12 @@ const guess = (d: FiscalDoc): string => (!d.expenseId ? (merchantOf(merchants, d
       {#each shown as d (d.id)}
         <li>
           <div class="main">{@render line(d)}</div>
-          {#if !readonly()}
-            <div class="acts">
-              {#if d.fromQr}<button type="button" onclick={() => openItems(d)}>{d.receiptId ? 'Refazer itens' : 'Ler itens'}</button>{/if}
-              <button type="button" onclick={() => showPrompt({ kind: 'merchant', nif: d.nif, suggested: d.expCategory ?? '' })}>Comerciante</button>
-              {#if d.buyerNif}<button type="button" onclick={() => showPrompt({ kind: 'person', nif: d.buyerNif as string, suggested: '' })}>Comprador</button>{/if}
-              <button type="button" class="del" onclick={() => askDelete(d)}>Apagar</button>
-            </div>
-          {/if}
+          <div class="acts">
+            {#if d.fromQr}<button type="button" onclick={() => openItems(d)}>{d.receiptId ? 'Refazer itens' : 'Ler itens'}</button>{/if}
+            <button type="button" onclick={() => showPrompt({ kind: 'merchant', nif: d.nif, suggested: d.expCategory ?? '' })}>Comerciante</button>
+            {#if d.buyerNif}<button type="button" onclick={() => showPrompt({ kind: 'person', nif: d.buyerNif as string, suggested: '' })}>Comprador</button>{/if}
+            <button type="button" class="del" onclick={() => askDelete(d)}>Apagar</button>
+          </div>
         </li>
       {/each}
     </ul>

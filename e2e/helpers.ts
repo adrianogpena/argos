@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-export const MIRROR = 'http://localhost:4173';
-export const LIVE = 'http://localhost:4174';
+export const APP = 'http://localhost:4173';
+export const APP_RW = 'http://localhost:4174';
 
 export const pair = async (page: Page, base: string): Promise<void> => {
   await page.goto(`${base}/`);

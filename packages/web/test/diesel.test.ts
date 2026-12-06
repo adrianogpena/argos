@@ -19,7 +19,6 @@ vi.mock('../src/lib/api.js', async (orig) => {
 });
 const d = await import('../src/lib/diesel.js');
 const { default: Diesel } = await import('../src/routes/carro/Diesel.svelte');
-const { session } = await import('../src/lib/session.svelte.js');
 
 let fetched: string[] = [];
 let dgeg: 'ok' | 'down' | 'sem-preco' = 'ok';
@@ -28,7 +27,6 @@ beforeEach(async () => {
   fetched = [];
   fail = null;
   dgeg = 'ok';
-  session.mode = 'live';
   await kvDel('carro.diesel');
   vi.stubGlobal('fetch', async (url: string) => {
     fetched.push(url);
@@ -82,7 +80,7 @@ describe('Carro › gasóleo (C-08 a C-10)', () => {
     ).toBe(true);
   });
 
-  it('grava o preço novo; erro da API (espelho) não derruba', async () => {
+  it('grava o preço novo; erro da API não derruba', async () => {
     const price = { id: 101, at: 0, name: 'x', priceMilli: 1699, updated: '2026-12-01' };
     expect(await d.recordPrice(price)).toBe(true);
     expect(calls[0]).toMatchObject({
@@ -90,7 +88,7 @@ describe('Carro › gasóleo (C-08 a C-10)', () => {
       method: 'POST',
       body: { stationId: '101', date: '2026-12-01', priceMilli: 1699 },
     });
-    fail = new ApiError('mirror_readonly', 409, 'x');
+    fail = new ApiError('server', 500, 'x');
     expect(await d.recordPrice(price)).toBe(false);
     fail = null;
   });
@@ -117,12 +115,7 @@ describe('Carro › gasóleo (C-08 a C-10)', () => {
     expect(calls.some((c) => c.path === '/api/car/prices')).toBe(true);
   });
 
-  it('tela em espelho não grava e sem favorito pede a escolha', async () => {
-    session.mode = 'mirror';
-    const a = render(Diesel, { favorite: { stationId: 101, name: 'x' }, favRev: 1, prices: [], onchanged: () => {} });
-    await a.findByText(/1,699 €\/l/);
-    expect(calls).toEqual([]);
-    expect(a.queryByText('Trocar posto')).toBeNull();
+  it('sem favorito pede a escolha', async () => {
     const b = render(Diesel, { favorite: null, favRev: 0, prices: [], onchanged: () => {} });
     expect(b.getByText('Escolha o seu posto favorito.')).toBeTruthy();
   });

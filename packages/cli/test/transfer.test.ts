@@ -36,7 +36,6 @@ describe('argos push/export', () => {
 
   it('simula por padrão e grava com apply; exporta tudo', async () => {
     const h = harness();
-    h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
     const { token } = await h.addDevice('cli');
     const send = sendFor(h);
     const text = JSON.stringify({ stmt: '2026-11', lines: lines(700) });
@@ -53,7 +52,7 @@ describe('argos push/export', () => {
     const h = harness();
     const { token } = await h.addDevice('cli');
     await expect(
-      push(sendFor(h), token, 'bank-lines', JSON.stringify({ stmt: '2026-11', lines: lines(1) }), true),
-    ).rejects.toThrow('lote 1/1: 409 mirror_readonly');
+      push(sendFor(h), token, 'bank-lines', JSON.stringify({ stmt: 'x', lines: lines(1) }), true),
+    ).rejects.toThrow('lote 1/1: 400 validation');
   });
 });

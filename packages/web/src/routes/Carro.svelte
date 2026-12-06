@@ -18,7 +18,7 @@ import { todayISO } from '../lib/format.js';
 import { write, type WriteResult } from '../lib/gastos-write.js';
 import { type QueryState, swr } from '../lib/query.js';
 import { navigate, router } from '../lib/router.svelte.js';
-import { readonly, session } from '../lib/session.svelte.js';
+import { session } from '../lib/session.svelte.js';
 import Abastecimentos from './carro/Abastecimentos.svelte';
 import FuelForm from './carro/FuelForm.svelte';
 import Registros from './carro/Registros.svelte';
@@ -153,13 +153,11 @@ const title = $derived(
 const byId = <T extends { id: string }>(list: T[], id: string): T | null => list.find((x) => x.id === id) ?? null;
 </script>
 
-{#if !readonly()}
-  <div class="acts-row">
-    <button class="btn" type="button" onclick={() => openForm('fuel', null)}>+ Abastecer</button>
-    <button class="btn ghost" type="button" onclick={() => openForm('status', null)}>+ Odômetro</button>
-    <button class="btn ghost" type="button" onclick={() => openForm('service', null)}>+ Manutenção</button>
-  </div>
-{/if}
+<div class="acts-row">
+  <button class="btn" type="button" onclick={() => openForm('fuel', null)}>+ Abastecer</button>
+  <button class="btn ghost" type="button" onclick={() => openForm('status', null)}>+ Odômetro</button>
+  <button class="btn ghost" type="button" onclick={() => openForm('service', null)}>+ Manutenção</button>
+</div>
 {#if notice || session.offline}
   <p class="msg" role="status">{notice || 'Offline: salvo neste aparelho, será enviado depois.'}</p>
 {/if}

@@ -17,7 +17,6 @@ const call = async (h: H, token: string, name: string, args: unknown = {}) => {
   return { isError: !!r.isError, data: r.isError ? text : JSON.parse(text) };
 };
 
-const live = (h: H) => h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
 
 const seedCard = (h: H, balanced = true) => {
   h.d
@@ -49,7 +48,7 @@ describe('/mcp: cartão', () => {
     });
   });
 
-  it('card_validate: simula; recusa conferência que não fecha; live grava e desfaz', async () => {
+  it('card_validate: simula; recusa conferência que não fecha; grava e desfaz', async () => {
     const h = harness();
     seedCard(h, false);
     const { token } = await h.addDevice('mcp');
@@ -57,7 +56,6 @@ describe('/mcp: cartão', () => {
       applied: false,
       check: { ok: false },
     });
-    live(h);
     expect((await call(h, token, 'card_validate', { month: '2026-11', apply: true })).isError).toBe(true);
     h.d.prepare('UPDATE card_statements SET balance_cents = 5000').run();
     expect((await call(h, token, 'card_validate', { month: '2026-11', apply: true, note: 'ok' })).data).toMatchObject({
@@ -71,14 +69,12 @@ describe('/mcp: cartão', () => {
     });
   });
 
-  it('card_expenses gera os gastos; repetir não duplica; espelho recusa', async () => {
+  it('card_expenses gera os gastos; repetir não duplica', async () => {
     const h = harness();
     seedCard(h);
     const { token } = await h.addDevice('mcp');
     const plan = (await call(h, token, 'card_expenses', { month: '2026-11' })).data;
     expect(plan).toMatchObject({ applied: false, new: 3, duplicates: 0, totalCents: 5000 });
-    expect((await call(h, token, 'card_expenses', { month: '2026-11', apply: true })).isError).toBe(true);
-    live(h);
     expect((await call(h, token, 'card_expenses', { month: '2026-11', apply: true })).data).toMatchObject({
       applied: true,
       new: 3,
@@ -114,7 +110,6 @@ describe('/mcp: income_rebuild', () => {
   it('gera entradas só de créditos, preserva skip e é idempotente', async () => {
     const h = harness();
     seed(h);
-    live(h);
     const { token } = await h.addDevice('mcp');
     const plan = (await call(h, token, 'income_rebuild')).data;
     expect(plan).toMatchObject({ applied: false, generated: 2, new: 2 });
@@ -127,13 +122,11 @@ describe('/mcp: income_rebuild', () => {
     expect(h.d.prepare("SELECT skip FROM income WHERE id = 'ib2'").get()).toEqual({ skip: 1 });
   });
 
-  it('cargas da Coverflex entram como coverflex; espelho recusa gravar', async () => {
+  it('cargas da Coverflex entram como coverflex', async () => {
     const h = harness();
     seed(h);
     const { token } = await h.addDevice('mcp');
     const topups = [{ date: '2026-11-05', amountCents: 15000, kind: 'topup' }];
-    expect((await call(h, token, 'income_rebuild', { topups, apply: true })).isError).toBe(true);
-    live(h);
     await call(h, token, 'income_rebuild', { topups, apply: true });
     expect(h.d.prepare("SELECT kind, amount_cents FROM income WHERE source = 'coverflex'").get()).toEqual({
       kind: 'coverflex',
@@ -164,7 +157,7 @@ Descritivo Rede Débito Crédito
 `;
 
 describe('/mcp: card_import_statement', () => {
-  it('simula, grava em live, liga o pagamento ao banco e reimportar não duplica', async () => {
+  it('simula, grava, liga o pagamento ao banco e reimportar não duplica', async () => {
     const h = harness();
     const { token } = await h.addDevice('mcp');
     h.d
@@ -178,8 +171,6 @@ describe('/mcp: card_import_statement', () => {
       items: [{ stmt: '2030-04', existing: false, lines: 2, newLines: 2, payments: 1 }],
     });
     expect(h.d.prepare('SELECT COUNT(*) AS n FROM card_statements').get()).toEqual({ n: 0 });
-    expect((await call(h, token, 'card_import_statement', { text: STATEMENT, apply: true })).isError).toBe(true);
-    live(h);
     expect(
       (await call(h, token, 'card_import_statement', { text: STATEMENT, apply: true, file: 'x.pdf' })).data,
     ).toMatchObject({

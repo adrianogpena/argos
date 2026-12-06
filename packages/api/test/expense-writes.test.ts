@@ -3,7 +3,6 @@ import { harness } from './helpers.js';
 
 type H = ReturnType<typeof harness>;
 
-const live = (h: H) => h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
 
 const seed = (h: H) => {
   h.d.prepare("INSERT INTO categories (name, sort, builtin) VALUES ('Mercado', 1, 1), ('Casa', 2, 1)").run();
@@ -20,31 +19,9 @@ const row = (h: H, id = 'e1') =>
     | undefined;
 
 describe('gravação de gastos', () => {
-  it('em modo espelho todas as gravações dão 409 mirror_readonly', async () => {
-    const h = harness();
-    seed(h);
-    const { token } = await h.addDevice('app');
-    const calls = [
-      h.req('/api/expenses', {
-        method: 'POST',
-        token,
-        body: { date: '2026-12-01', amountCents: 100, category: 'Casa' },
-      }),
-      h.req('/api/expenses/e1', { method: 'PATCH', token, body: { rev: 1, category: 'Casa' } }),
-      h.req('/api/expenses/e1?rev=1', { method: 'DELETE', token }),
-      h.req('/api/rules/loja-a', { method: 'PUT', token, body: { rev: 0, category: 'Casa' } }),
-    ];
-    for (const r of await Promise.all(calls)) {
-      expect(r.status).toBe(409);
-      expect(((await r.json()) as { error: { code: string } }).error.code).toBe('mirror_readonly');
-    }
-    expect(row(h)).toMatchObject({ category: 'Mercado', rev: 1 });
-  });
-
   it('só app e admin gravam', async () => {
     const h = harness();
     seed(h);
-    live(h);
     for (const scope of ['mcp', 'cli']) {
       const { token } = await h.addDevice(scope);
       expect(
@@ -64,7 +41,6 @@ describe('gravação de gastos', () => {
 
   it('cria lançamento manual, cria a categoria nova e registra auditoria', async () => {
     const h = harness();
-    live(h);
     const { token } = await h.addDevice('app');
     const res = await h.req('/api/expenses', {
       method: 'POST',
@@ -90,7 +66,6 @@ describe('gravação de gastos', () => {
   it('PATCH exige rev atual (409 com o rev vigente) e incrementa; confirm limpa o palpite', async () => {
     const h = harness();
     seed(h);
-    live(h);
     const { token } = await h.addDevice('app');
     const stale = await h.req('/api/expenses/e1', { method: 'PATCH', token, body: { rev: 7, category: 'Casa' } });
     expect(stale.status).toBe(409);
@@ -115,7 +90,6 @@ describe('gravação de gastos', () => {
   it('DELETE exige rev e guarda o registro na auditoria', async () => {
     const h = harness();
     seed(h);
-    live(h);
     const { token } = await h.addDevice('admin');
     expect((await h.req('/api/expenses/e1', { method: 'DELETE', token })).status).toBe(409);
     expect((await h.req('/api/expenses/e1?rev=1', { method: 'DELETE', token })).status).toBe(200);
@@ -131,7 +105,6 @@ describe('gravação de gastos', () => {
   it('PUT de regra cria com rev 0, atualiza com o rev vigente e recusa o velho', async () => {
     const h = harness();
     seed(h);
-    live(h);
     const { token } = await h.addDevice('app');
     const put = (rev: number, category: string) =>
       h.req('/api/rules/loja-a', { method: 'PUT', token, body: { rev, category, need: 'essential' } });
@@ -152,7 +125,6 @@ describe('confirmar, aplicar regra, renda e validar mês', () => {
   it('confirm do gasto exige rev e tira de revisão', async () => {
     const h = harness();
     seed(h);
-    live(h);
     const { token } = await h.addDevice('app');
     expect((await h.req('/api/expenses/e1/confirm', { method: 'POST', token, body: body({ rev: 9 }) })).status).toBe(
       409,
@@ -166,7 +138,6 @@ describe('confirmar, aplicar regra, renda e validar mês', () => {
   it('apply-rule: dryRun padrão não grava; dryRun false grava a regra e os parecidos', async () => {
     const h = harness();
     seed(h);
-    live(h);
     const { token } = await h.addDevice('app');
     const decisions = [{ key: 'loja a', category: 'Mercado', need: 'essential', confirm: true }];
     const dry = await h.req('/api/expenses/apply-rule', { method: 'POST', token, body: { decisions } });
@@ -180,20 +151,8 @@ describe('confirmar, aplicar regra, renda e validar mês', () => {
     });
   });
 
-  it('apply-rule em modo espelho: simula, mas gravar dá 409', async () => {
-    const h = harness();
-    seed(h);
-    const { token } = await h.addDevice('app');
-    const decisions = [{ key: 'loja a', category: 'Mercado', confirm: true }];
-    expect((await h.req('/api/expenses/apply-rule', { method: 'POST', token, body: { decisions } })).status).toBe(200);
-    expect(
-      (await h.req('/api/expenses/apply-rule', { method: 'POST', token, body: { decisions, dryRun: false } })).status,
-    ).toBe(409);
-  });
-
   it('renda: PATCH com rev altera tipo e skip', async () => {
     const h = harness();
-    live(h);
     h.d
       .prepare(
         "INSERT INTO income (id, date, amount_cents, kind, rev, updated_at) VALUES ('i1', '2026-12-01', 5000, 'other', 1, 'x')",
@@ -209,7 +168,6 @@ describe('confirmar, aplicar regra, renda e validar mês', () => {
 
   it('validar mês: grava snapshot, recusa saldo que não fecha, desfaz', async () => {
     const h = harness();
-    live(h);
     const ins = h.d.prepare(
       "INSERT INTO bank_lines (id, account, date, description, amount_cents, balance_cents, seq, stmt, imported_at) VALUES (?, 'SIMPLES', '2026-11-05', 'X', ?, ?, ?, '2026-11', 'x')",
     );

@@ -9,7 +9,6 @@ import {
 } from '../../lib/carro.js';
 import { dateBR, km } from '../../lib/format.js';
 import { write } from '../../lib/gastos-write.js';
-import { readonly } from '../../lib/session.svelte.js';
 
 let {
   services,
@@ -55,12 +54,10 @@ const saveTank = async (e: Event): Promise<void> => {
       {#each svc as x (x.id)}
         <li>
           <div class="main">{x.kind} · {dateBR(x.date)}<div class="sub">{serviceSubtitle(x)}</div></div>
-          {#if !readonly()}
-            <div class="acts">
-              <button type="button" onclick={() => onedit('service', x.id)}>Editar</button>
-              <button type="button" class="del" onclick={() => ondelete('service', x.id)}>Apagar</button>
-            </div>
-          {/if}
+          <div class="acts">
+            <button type="button" onclick={() => onedit('service', x.id)}>Editar</button>
+            <button type="button" class="del" onclick={() => ondelete('service', x.id)}>Apagar</button>
+          </div>
         </li>
       {:else}
         <li class="mu">Nenhuma manutenção.</li>
@@ -73,25 +70,21 @@ const saveTank = async (e: Event): Promise<void> => {
       {#each sts as x (x.id)}
         <li>
           <div class="main"><span class="num">{km(x.odometer)} km</span> · {dateBR(x.date)}<div class="sub">{statusSubtitle(x, tankL)}</div></div>
-          {#if !readonly()}
-            <div class="acts">
-              <button type="button" onclick={() => onedit('status', x.id)}>Editar</button>
-              <button type="button" class="del" onclick={() => ondelete('status', x.id)}>Apagar</button>
-            </div>
-          {/if}
+          <div class="acts">
+            <button type="button" onclick={() => onedit('status', x.id)}>Editar</button>
+            <button type="button" class="del" onclick={() => ondelete('status', x.id)}>Apagar</button>
+          </div>
         </li>
       {:else}
         <li class="mu">Nenhuma leitura. Use “+ Odômetro” para atualizar o km sem abastecer.</li>
       {/each}
     </ul>
   </div>
-  {#if !readonly()}
-    <form class="panel" onsubmit={saveTank} novalidate>
-      <h2 class="lab">Veículo</h2>
-      <NumberInput id="veh-tank" label="Capacidade do tanque" unit="l" bind:value={tank} />
-      <small class="hint">Usada para estimar os litros a partir do ponteiro do painel.</small>
-      {#if msg}<p class="msg" role="status">{msg}</p>{/if}
-      <div class="actions"><button class="btn ghost" type="submit">Salvar capacidade</button></div>
-    </form>
-  {/if}
+  <form class="panel" onsubmit={saveTank} novalidate>
+    <h2 class="lab">Veículo</h2>
+    <NumberInput id="veh-tank" label="Capacidade do tanque" unit="l" bind:value={tank} />
+    <small class="hint">Usada para estimar os litros a partir do ponteiro do painel.</small>
+    {#if msg}<p class="msg" role="status">{msg}</p>{/if}
+    <div class="actions"><button class="btn ghost" type="submit">Salvar capacidade</button></div>
+  </form>
 </div>

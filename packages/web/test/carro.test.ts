@@ -34,7 +34,6 @@ const { default: StatusForm } = await import('../src/routes/carro/StatusForm.sve
 const { default: Resumo } = await import('../src/routes/carro/Resumo.svelte');
 const { default: Abastecimentos } = await import('../src/routes/carro/Abastecimentos.svelte');
 const { default: Registros } = await import('../src/routes/carro/Registros.svelte');
-const { session } = await import('../src/lib/session.svelte.js');
 
 const fuels = car.fuel as unknown as FuelItem[];
 const services = car.service as unknown as ServiceItem[];
@@ -44,7 +43,6 @@ const TODAY = '2026-12-05';
 
 beforeEach(() => {
   calls.length = 0;
-  session.mode = 'live';
 });
 
 describe('Carro › visão (C-03 a C-07)', () => {
@@ -314,9 +312,6 @@ describe('Carro › telas', () => {
     await fireEvent.click(getAllByText('Apagar')[1] as HTMLElement);
     expect(onedit).toHaveBeenCalledWith(expect.objectContaining({ id: 'f4' }));
     expect(ondelete).toHaveBeenCalledWith(expect.objectContaining({ id: 'f3' }));
-    session.mode = 'mirror';
-    const m = render(Abastecimentos, { fuels, onedit, ondelete });
-    expect(m.queryAllByText('Editar')).toHaveLength(0);
     const e = render(Abastecimentos, { fuels: [], onedit, ondelete });
     expect(e.getByText('Nenhum abastecimento.')).toBeTruthy();
   });

@@ -1,17 +1,5 @@
 import type { Expense, ExpenseRule } from '@argos/core/money';
-import type { MiddlewareHandler } from 'hono';
 import type { D1, Stmt } from './d1.js';
-import { err } from './errors.js';
-import type { AppEnv } from './types.js';
-
-export const isLive = async (db: D1): Promise<boolean> =>
-  (await db.prepare("SELECT value FROM app_meta WHERE key = 'mode'").first<{ value: string }>())?.value === 'live';
-
-/** Em modo espelho o banco é só leitura: qualquer gravação seria sobrescrita pelo próximo `sync`. */
-export const requireLive: MiddlewareHandler<AppEnv> = async (c, next) =>
-  (await isLive(c.env.DB))
-    ? next()
-    : c.json(err('mirror_readonly', 'database is in mirror mode; writes are disabled'), 409);
 
 export const audit = (
   db: D1,

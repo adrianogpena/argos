@@ -41,19 +41,12 @@ describe('/api/me e /api/status', () => {
     expect(body.device).toMatchObject({ name: 'claude', scope: 'mcp' });
   });
 
-  it('status mostra modo, última sincronização e datas de feeds', async () => {
+  it('status mostra as datas dos feeds', async () => {
     const { req, addDevice, d } = harness();
     const { token } = await addDevice('app');
-    d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'mirror'), ('feed.metro', '2026-12-01')").run();
-    d.prepare(
-      "INSERT INTO sync_runs (started_at, finished_at, mode) VALUES ('a', '2026-12-03T10:00:00.000Z', 'mirror')",
-    ).run();
+    d.prepare("INSERT INTO app_meta (key, value) VALUES ('feed.metro', '2026-12-01')").run();
     const body = (await (await req('/api/status', { token })).json()) as Record<string, unknown>;
-    expect(body).toMatchObject({
-      mode: 'mirror',
-      lastSync: '2026-12-03T10:00:00.000Z',
-      meta: { 'feed.metro': '2026-12-01' },
-    });
+    expect(body).toMatchObject({ meta: { 'feed.metro': '2026-12-01' } });
   });
 });
 

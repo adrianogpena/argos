@@ -29,7 +29,6 @@ import {
   type WriteResult,
 } from '../../lib/gastos-write.js';
 import { swr } from '../../lib/query.js';
-import { readonly } from '../../lib/session.svelte.js';
 
 let { month, onchanged }: { month: string; onchanged: () => void } = $props();
 
@@ -191,7 +190,7 @@ const submit = async (e: Event): Promise<void> => {
       {#each FILTERS as f (f.id)}
         <button class="chip" type="button" aria-pressed={filter === f.id} onclick={() => (filter = f.id)}>{f.label}</button>
       {/each}
-      {#if !readonly()}<button class="btn" type="button" onclick={() => openForm(null)}>+ Novo gasto</button>{/if}
+      <button class="btn" type="button" onclick={() => openForm(null)}>+ Novo gasto</button>
     </div>
     {#if error}<p class="msg bad" role="alert">{error}</p>{/if}
     {#if notice}<p class="msg" role="status">{notice}</p>{/if}
@@ -214,13 +213,11 @@ const submit = async (e: Event): Promise<void> => {
                 {#if x.auto}<Pill tone="soon">{x.category === UNCAT ? 'definir categoria' : 'palpite: confira'}</Pill>{/if}
               </div>
             </div>
-            {#if !readonly()}
-              <div class="acts">
-                {#if x.auto && x.category !== UNCAT}<button type="button" onclick={() => confirm(x)} title="Confirmar categoria e tipo">✓ Confirmar</button>{/if}
-                <button type="button" onclick={() => openForm(x)}>Editar</button>
-                <button type="button" class="del" onclick={() => remove(x)}>Apagar</button>
-              </div>
-            {/if}
+            <div class="acts">
+              {#if x.auto && x.category !== UNCAT}<button type="button" onclick={() => confirm(x)} title="Confirmar categoria e tipo">✓ Confirmar</button>{/if}
+              <button type="button" onclick={() => openForm(x)}>Editar</button>
+              <button type="button" class="del" onclick={() => remove(x)}>Apagar</button>
+            </div>
           </li>
         {/each}
       </ul>
@@ -234,7 +231,7 @@ const submit = async (e: Event): Promise<void> => {
         {#each income as x (x.id)}
           <li class:done={x.skip}>
             <span class="main">{dayBR(x.date)} · {INCOME_KIND_LABEL[x.kind] ?? x.kind}{x.note ? ` · ${x.note}` : ''}<span class="sub"> {eur(x.amountCents)}{x.skip ? ' · não conta como receita' : ''}</span></span>
-            {#if !readonly()}<button type="button" onclick={() => toggleIncome(x)}>{x.skip ? 'Voltar a contar' : 'Não é receita'}</button>{/if}
+            <button type="button" onclick={() => toggleIncome(x)}>{x.skip ? 'Voltar a contar' : 'Não é receita'}</button>
           </li>
         {/each}
       </ul>

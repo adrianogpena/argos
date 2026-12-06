@@ -1,19 +1,10 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { MIRROR, pair } from './helpers.js';
+import { APP, pair } from './helpers.js';
 
-const seed = (page: Page, value: unknown): Promise<void> =>
-  page.evaluate(
-    (v) =>
-      new Promise<void>((ok) => {
-        const r = indexedDB.open('argos');
-        r.onsuccess = () => {
-          const tx = r.result.transaction('kv', 'readwrite');
-          tx.objectStore('kv').put(v, 'bus.setup');
-          tx.oncomplete = () => ok();
-        };
-      }),
-    value,
+const serveSetup = (page: Page, value: unknown): Promise<void> =>
+  page.route('**/api/prefs/bus.setup', (route) =>
+    route.fulfill({ json: { ok: true, key: 'bus.setup', value, rev: 1 } }),
   );
 
 const setup = {
@@ -53,9 +44,9 @@ const setup = {
   stopNames: {},
 };
 
-test('espelho: início com gasto do mês, tanque, carro, gasto por dia, revisão, lembretes e módulos', async ({ page }) => {
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/`);
+test('início com gasto do mês, tanque, carro, gasto por dia, revisão, lembretes e módulos', async ({ page }) => {
+  await pair(page, APP);
+  await page.goto(`${APP}/`);
   await expect(page.getByRole('heading', { name: /Gasto em dezembro/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /39% do gasto do mês anterior/ })).toBeVisible();
   await expect(page.getByText('de € 200 no mês anterior')).toBeVisible();
@@ -76,7 +67,7 @@ test('espelho: início com gasto do mês, tanque, carro, gasto por dia, revisão
   await expect(page).toHaveURL(/\/gastos\/lancamentos$/);
 });
 
-test('espelho: início mostra o próximo ônibus (STCP ao vivo e UNIR por horário) e isola falhas', async ({ page }) => {
+test('início mostra o próximo ônibus (STCP ao vivo e UNIR por horário) e isola falhas', async ({ page }) => {
   await page.route('https://paragens.amp.pt/**', async (route) => {
     const id = decodeURIComponent(new URL(route.request().url()).searchParams.get('id') ?? '');
     const horarios: unknown[] = [];
@@ -91,9 +82,9 @@ test('espelho: início mostra o próximo ônibus (STCP ao vivo e UNIR por horár
         });
     await route.fulfill({ json: { prg: id, designa: 'Parada Exemplo', lat: 41.1, lon: -8.6, horarios } });
   });
-  await pair(page, MIRROR);
-  await seed(page, setup);
-  await page.goto(`${MIRROR}/`);
+  await serveSetup(page, setup);
+  await pair(page, APP);
+  await page.goto(`${APP}/`);
   const card = page.locator('#bus-next');
   await expect(card).toContainText('Próximo ônibus');
   await expect(card).toContainText('EX1 → Alameda Seis');
@@ -111,8 +102,8 @@ test('espelho: início mostra o próximo ônibus (STCP ao vivo e UNIR por horár
 
 test('celular: a página não ganha rolagem horizontal e a barra de menu cobre a largura da tela', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/`);
+  await pair(page, APP);
+  await page.goto(`${APP}/`);
   await expect(page.getByRole('img', { name: /Tanque 60%/ })).toBeVisible();
   const m = await page.evaluate(() => ({
     iw: window.innerWidth,

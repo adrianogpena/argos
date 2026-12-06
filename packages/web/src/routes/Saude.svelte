@@ -7,7 +7,7 @@ import { todayISO } from '../lib/format.js';
 import { write, type WriteResult } from '../lib/gastos-write.js';
 import { type QueryState, swr } from '../lib/query.js';
 import { navigate, router } from '../lib/router.svelte.js';
-import { readonly, session } from '../lib/session.svelte.js';
+import { session } from '../lib/session.svelte.js';
 import { byName, type ExamItem, type ExamResult, type MeasureItem, type MemberItem, TABS } from '../lib/saude.js';
 import Exames from './saude/Exames.svelte';
 import Medidas from './saude/Medidas.svelte';
@@ -136,23 +136,19 @@ const mine = $derived(sel ? measures.filter((x) => x.member === sel.id) : []);
     <EmptyState title="Ninguém cadastrado">
       Cadastre a primeira pessoa ou bicho para começar a registrar peso e altura.
     </EmptyState>
-    {#if !readonly()}<button class="btn" type="button" onclick={() => openMember(null)}>+ Pessoa ou bicho</button>{/if}
+    <button class="btn" type="button" onclick={() => openMember(null)}>+ Pessoa ou bicho</button>
   {:else}
-    {#if !readonly()}
-      <div class="acts-row">
-        {#if tab === 'medidas'}<button class="btn" type="button" onclick={() => openMeasure(null)}>+ Medida</button>{/if}
-        <button class="btn ghost" type="button" onclick={() => openMember(sel)}>Editar cadastro</button>
-      </div>
-    {/if}
+    <div class="acts-row">
+      {#if tab === 'medidas'}<button class="btn" type="button" onclick={() => openMeasure(null)}>+ Medida</button>{/if}
+      <button class="btn ghost" type="button" onclick={() => openMember(sel)}>Editar cadastro</button>
+    </div>
     <Tabs items={TABS} bind:value={tab} label="Seção" />
     {#if tab === 'exames'}
       <Exames member={sel} {exams} {results} />
     {:else}
       <Medidas member={sel} measures={mine} today={todayISO()} onedit={openMeasure} ondelete={removeMeasure} />
     {/if}
-    {#if !readonly()}
-      <div class="acts-row"><button class="btn ghost" type="button" onclick={() => openMember(null)}>+ Pessoa ou bicho</button></div>
-    {/if}
+    <div class="acts-row"><button class="btn ghost" type="button" onclick={() => openMember(null)}>+ Pessoa ou bicho</button></div>
   {/if}
 {/if}
 

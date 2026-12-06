@@ -15,7 +15,6 @@ import {
 } from '../../lib/diesel.js';
 import { dateBR, dec } from '../../lib/format.js';
 import { write } from '../../lib/gastos-write.js';
-import { readonly } from '../../lib/session.svelte.js';
 
 let {
   favorite,
@@ -39,7 +38,7 @@ $effect(() => {
     price = p;
     failed = !p;
     busy = false;
-    if (p && !readonly() && !alreadyRecorded(prices, p) && (await recordPrice(p))) onchanged();
+    if (p && !alreadyRecorded(prices, p) && (await recordPrice(p))) onchanged();
   });
 });
 
@@ -109,9 +108,7 @@ const save = async (): Promise<void> => {
       {/each}
     </ul>
   {/if}
-  {#if !readonly()}
-    <div class="acts-row"><button class="btn ghost" type="button" onclick={openPicker}>Trocar posto</button></div>
-  {/if}
+  <div class="acts-row"><button class="btn ghost" type="button" onclick={openPicker}>Trocar posto</button></div>
 </div>
 
 <Sheet bind:open title="Posto favorito">

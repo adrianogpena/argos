@@ -1,14 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { LIVE, MIRROR, pair } from './helpers.js';
+import { APP, APP_RW, pair } from './helpers.js';
 
-test('espelho: chips, tiles, gráfico e registros sem botões de escrita', async ({ page }) => {
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/saude`);
+test('chips, tiles, gráfico e registros', async ({ page }) => {
+  await pair(page, APP);
+  await page.goto(`${APP}/saude`);
   await expect(page).toHaveURL(/\/saude\/m1\/medidas$/);
   await expect(page.getByRole('button', { name: 'Ana Exemplo' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Rex Exemplo' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '+ Medida' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Editar' })).toHaveCount(0);
 
   const tiles = page.locator('.tiles');
   await expect(tiles).toContainText('Peso atual');
@@ -27,9 +25,9 @@ test('espelho: chips, tiles, gráfico e registros sem botões de escrita', async
   await expect(page.locator('.tiles')).toContainText('Bicho · Cão');
 });
 
-test('espelho: exames com selo, detalhe com faixa de referência e laudos', async ({ page }) => {
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/saude/m1/exames`);
+test('exames com selo, detalhe com faixa de referência e laudos', async ({ page }) => {
+  await pair(page, APP);
+  await page.goto(`${APP}/saude/m1/exames`);
   await expect(page.getByRole('heading', { name: 'Sangue' })).toBeVisible();
   const hb = page.locator('.list li', { hasText: 'HbA1c' }).first();
   await expect(hb).toContainText('5,8 %');
@@ -47,9 +45,9 @@ test('espelho: exames com selo, detalhe com faixa de referência e laudos', asyn
   await expect(page.getByText('Laboratório Exemplo · emitido em 03/09/2026')).toBeVisible();
 });
 
-test('ao vivo: cadastrar, medir, substituir no mesmo dia, mudar a data e apagar', async ({ page }) => {
-  await pair(page, LIVE);
-  await page.goto(`${LIVE}/saude/m1/medidas`);
+test('cadastrar, medir, substituir no mesmo dia, mudar a data e apagar', async ({ page }) => {
+  await pair(page, APP_RW);
+  await page.goto(`${APP_RW}/saude/m1/medidas`);
   await page.getByRole('button', { name: '+ Medida' }).click();
   const dlg = page.getByRole('dialog');
   await dlg.getByLabel('Valor').fill('0');
@@ -81,9 +79,9 @@ test('ao vivo: cadastrar, medir, substituir no mesmo dia, mudar a data e apagar'
   await expect(page.locator('.list li')).toHaveCount(2);
 });
 
-test('ao vivo: novo cadastro e apagar com contagem de registros', async ({ page }) => {
-  await pair(page, LIVE);
-  await page.goto(`${LIVE}/saude/m1/medidas`);
+test('novo cadastro e apagar com contagem de registros', async ({ page }) => {
+  await pair(page, APP_RW);
+  await page.goto(`${APP_RW}/saude/m1/medidas`);
   await page.getByRole('button', { name: '+ Pessoa ou bicho' }).click();
   const dlg = page.getByRole('dialog');
   await dlg.getByRole('button', { name: 'Salvar' }).click();

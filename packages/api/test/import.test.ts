@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { harness } from './helpers.js';
 
 type H = ReturnType<typeof harness>;
-const live = (h: H) => h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
 const count = (h: H, t: string) => (h.d.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n;
 
 const lines = {
@@ -36,20 +35,17 @@ describe('importação em lote', () => {
     expect(r.status).toBe(403);
   });
 
-  it('dryRun é o padrão e não grava; em espelho só simula', async () => {
+  it('dryRun é o padrão e não grava', async () => {
     const h = harness();
     const { token } = await h.addDevice('cli');
     const r = await h.req('/api/import/bank-lines', { method: 'POST', token, body: lines });
     const j = (await r.json()) as { dryRun: boolean; applied: boolean; counts: Record<string, number> };
     expect(j).toMatchObject({ dryRun: true, applied: false, counts: { new: 2, repeated: 0 } });
     expect(count(h, 'bank_lines')).toBe(0);
-    const w = await h.req('/api/import/bank-lines', { method: 'POST', token, body: { ...lines, dryRun: false } });
-    expect(w.status).toBe(409);
   });
 
   it('grava extrato uma vez; repetir não duplica', async () => {
     const h = harness();
-    await live(h);
     const { token } = await h.addDevice('cli');
     const body = { ...lines, dryRun: false };
     const a = await h.req('/api/import/bank-lines', { method: 'POST', token, body });
@@ -62,7 +58,6 @@ describe('importação em lote', () => {
 
   it('gastos: regra aprendida vence, skip descarta, duplicado é pulado', async () => {
     const h = harness();
-    await live(h);
     h.d.prepare("INSERT INTO categories (name, sort, builtin) VALUES ('Mercado', 1, 1)").run();
     h.d
       .prepare(
@@ -97,7 +92,6 @@ describe('importação em lote', () => {
 
   it('rejeita lote com mais de 500 itens e tabela fora da lista', async () => {
     const h = harness();
-    await live(h);
     const { token } = await h.addDevice('cli');
     const many = Array.from({ length: 501 }, (_, i) => ({ date: '2026-11-03', amountCents: i + 1, desc: `x${i}` }));
     const big = await h.req('/api/import/expenses', { method: 'POST', token, body: { entries: many } });
@@ -113,7 +107,6 @@ describe('importação em lote', () => {
 
   it('cartão: grava linhas montadas e ignora repetidas', async () => {
     const h = harness();
-    await live(h);
     const { token } = await h.addDevice('cli');
     const body = {
       dryRun: false,

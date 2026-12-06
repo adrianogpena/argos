@@ -7,7 +7,7 @@ import { requireScope } from './auth.js';
 import type { D1, Stmt } from './d1.js';
 import { err } from './errors.js';
 import type { AppEnv, Clock } from './types.js';
-import { audit, ensureCategory, isLive } from './write.js';
+import { audit, ensureCategory } from './write.js';
 
 export const IMPORT_MAX_ITEMS = 500;
 export const IMPORT_MAX_BODY = 1_000_000;
@@ -522,9 +522,6 @@ export const importRoutes = (app: Hono<AppEnv>, now: Clock): void => {
       if (dryRun !== undefined && typeof dryRun !== 'boolean')
         return c.json(err('validation', 'dryRun must be boolean'), 400);
       const apply = dryRun === false;
-      // A rede UNIR é dado público que o espelho não traz nem sobrescreve: pode ser gravada antes da virada.
-      if (apply && name !== 'unir-net' && !(await isLive(c.env.DB)))
-        return c.json(err('mirror_readonly', 'database is in mirror mode; writes are disabled'), 409);
       const parsed = schema.safeParse(rest);
       if (!parsed.success) return c.json(err('validation', 'invalid import'), 400);
       const planned = await plan(c.env.DB, parsed.data, new Date(now()).toISOString(), c.get('deviceId'));

@@ -32,7 +32,6 @@ const expensesReport = JSON.parse(readFileSync(new URL('./fixtures/expenses-repo
 const cardStatements = JSON.parse(readFileSync(new URL('./fixtures/card-statements.json', import.meta.url), 'utf8'));
 const expenses = JSON.parse(readFileSync(new URL('./fixtures/expenses.json', import.meta.url), 'utf8'));
 const metroNet = JSON.parse(readFileSync(new URL('./fixtures/metro-net.json', import.meta.url), 'utf8'));
-const state = { mode: process.argv[3] === 'live' ? 'live' : 'mirror', paired: false };
 const merchants = [{ nif: '500000002', name: 'Mercado Exemplo', category: 'Mercado' }];
 const people = [];
 const savedDocs = [];
@@ -148,7 +147,7 @@ createServer((req, res) => {
     if (url.pathname === '/api/me')
       return send(res, 200, { ok: true, device: { id: 'd1', name: 'Celular de teste', scope: 'admin' } });
     if (url.pathname === '/api/status')
-      return send(res, 200, { ok: true, mode: state.mode, lastSync: '2026-12-05T09:00:00.000Z', meta: {} });
+      return send(res, 200, { ok: true, meta: {} });
     if (url.pathname === '/api/reports/expenses') {
       const month = url.searchParams.get('month') ?? expensesReport.month;
       return send(
@@ -195,9 +194,9 @@ createServer((req, res) => {
         droppedCents: -200,
         common: [{ key: 'k', name: 'LEITE EXEMPLO', priceEffectCents: 120, volumeEffectCents: 40 }],
       });
-    if (carHealth(req, res, url, state.mode === 'live', readBody, send)) return;
-    if (transport(req, res, url, state.mode === 'live', readBody, send)) return;
-    if (state.mode === 'live' && req.method !== 'GET') {
+    if (carHealth(req, res, url, readBody, send)) return;
+    if (transport(req, res, url, readBody, send)) return;
+    if (req.method !== 'GET') {
       const m = /^\/api\/(merchants|people)\/(\d{9})$/.exec(url.pathname);
       if (m && req.method === 'PUT')
         return readBody(req).then((b) => {
@@ -253,7 +252,7 @@ createServer((req, res) => {
           send(res, 201, { ok: true, receiptId: 'rx', lines: b.items.length });
         });
     }
-    if (state.mode === 'live' && req.method !== 'GET' && /^\/api\/(expenses|rules|income)/.test(url.pathname))
+    if (req.method !== 'GET' && /^\/api\/(expenses|rules|income)/.test(url.pathname))
       return send(res, 200, { ok: true, rev: 2 });
     if (url.pathname === '/api/card/statements') return send(res, 200, cardStatements);
     if (url.pathname === '/api/prefs/card.plan') {

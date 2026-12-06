@@ -4,7 +4,6 @@ import EmptyState from '../../components/EmptyState.svelte';
 import Tiles from '../../components/Tiles.svelte';
 import TrendChart from '../../components/TrendChart.svelte';
 import { dateBR } from '../../lib/format.js';
-import { readonly } from '../../lib/session.svelte.js';
 import { fmtMetric, type MeasureItem, type MemberItem, measureSeries, measureTiles, withUnit } from '../../lib/saude.js';
 
 let {
@@ -51,12 +50,10 @@ const METRIC_LIST = Object.entries(METRICS) as [Metric, (typeof METRICS)[Metric]
       {#each [...s].reverse() as x (x.id)}
         <li>
           <div class="main"><span class="num">{withUnit(x.value, metric)}</span><div class="sub">{dateBR(x.date)}</div></div>
-          {#if !readonly()}
-            <div class="acts">
-              <button type="button" onclick={() => onedit(x)}>Editar</button>
-              <button type="button" class="del" onclick={() => ondelete(x)}>Apagar</button>
-            </div>
-          {/if}
+          <div class="acts">
+            <button type="button" onclick={() => onedit(x)}>Editar</button>
+            <button type="button" class="del" onclick={() => ondelete(x)}>Apagar</button>
+          </div>
         </li>
       {:else}
         <li class="mu">Nenhum registro.</li>

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireScope } from './auth.js';
 import { err } from './errors.js';
 import type { AppEnv, Clock } from './types.js';
-import { audit, requireLive } from './write.js';
+import { audit } from './write.js';
 
 const WRITERS = ['app', 'admin'];
 
@@ -128,7 +128,7 @@ const entityRoutes = (app: Hono<AppEnv>, now: Clock, e: Entity): void => {
   app.use(e.path, async (c, next) => (c.req.method === 'POST' ? requireScope(...WRITERS)(c, next) : next()));
   app.use(`${e.path}/:id`, async (c, next) => requireScope(...WRITERS)(c, next));
 
-  app.post(e.path, requireLive, async (c) => {
+  app.post(e.path, async (c) => {
     const p = create.safeParse(await body(c));
     if (!p.success) return c.json(err('validation', `invalid ${e.audit}`), 400);
     const data = p.data as Record<string, unknown>;
@@ -146,7 +146,7 @@ const entityRoutes = (app: Hono<AppEnv>, now: Clock, e: Entity): void => {
     return c.json({ ok: true, id, rev: 1 }, 201);
   });
 
-  app.patch(`${e.path}/:id`, requireLive, async (c) => {
+  app.patch(`${e.path}/:id`, async (c) => {
     const p = patch.safeParse(await body(c));
     if (!p.success) return c.json(err('validation', `invalid ${e.audit}`), 400);
     const db = c.env.DB;
@@ -190,7 +190,7 @@ const entityRoutes = (app: Hono<AppEnv>, now: Clock, e: Entity): void => {
     return c.json({ ok: true, id, rev: row.rev + 1 });
   });
 
-  app.delete(`${e.path}/:id`, requireLive, async (c) => {
+  app.delete(`${e.path}/:id`, async (c) => {
     const db = c.env.DB;
     const id = c.req.param('id');
     const row = await db.prepare(select).bind(id).first<Record<string, unknown> & { rev: number }>();
@@ -223,7 +223,7 @@ const personSchema = z.object({ name: opt(text(80)) });
 export const crudRoutes = (app: Hono<AppEnv>, now: Clock): void => {
   for (const e of ENTITIES) entityRoutes(app, now, e);
 
-  app.post('/api/car/prices', requireScope(...WRITERS), requireLive, async (c) => {
+  app.post('/api/car/prices', requireScope(...WRITERS), async (c) => {
     const p = z
       .object({ stationId: z.string().min(1).max(40), date: isoDate, priceMilli: z.number().int().min(1).max(10000) })
       .safeParse(await body(c));
@@ -242,7 +242,7 @@ export const crudRoutes = (app: Hono<AppEnv>, now: Clock): void => {
   );
   app.use('/api/health/measures/:id', async (c, next) => requireScope(...WRITERS)(c, next));
 
-  app.post('/api/health/measures', requireLive, async (c) => {
+  app.post('/api/health/measures', async (c) => {
     const p = measureSchema.safeParse(await body(c));
     if (!p.success) return c.json(err('validation', 'invalid measure'), 400);
     const db = c.env.DB;
@@ -262,7 +262,7 @@ export const crudRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     return c.json({ ok: true }, 201);
   });
 
-  app.delete('/api/health/measures/:id', requireLive, async (c) => {
+  app.delete('/api/health/measures/:id', async (c) => {
     const db = c.env.DB;
     const id = c.req.param('id');
     const row = await db.prepare('SELECT * FROM health_measures WHERE id = ?').bind(id).first();
@@ -285,7 +285,7 @@ export const crudRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     return c.json({ ok: true, key, value: row ? JSON.parse(row.value) : null, rev: row?.rev ?? 0 });
   });
 
-  app.put('/api/prefs/:key', requireScope(...WRITERS), requireLive, async (c) => {
+  app.put('/api/prefs/:key', requireScope(...WRITERS), async (c) => {
     const key = c.req.param('key');
     if (!(PREF_KEYS as readonly string[]).includes(key)) return c.json(err('not_found', 'unknown pref'), 404);
     const p = prefSchema.safeParse(await body(c));
@@ -312,7 +312,7 @@ export const crudRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     ['merchants', 'merchants', merchantSchema, ['name', 'category']],
     ['people', 'people', personSchema, ['name']],
   ] as const) {
-    app.put(`/api/${path}/:nif`, requireScope(...WRITERS), requireLive, async (c) => {
+    app.put(`/api/${path}/:nif`, requireScope(...WRITERS), async (c) => {
       const key = nif.safeParse(c.req.param('nif'));
       const p = schema.safeParse(await body(c));
       if (!key.success || !p.success) return c.json(err('validation', `invalid ${path}`), 400);
@@ -329,7 +329,7 @@ export const crudRoutes = (app: Hono<AppEnv>, now: Clock): void => {
       ]);
       return c.json({ ok: true });
     });
-    app.delete(`/api/${path}/:nif`, requireScope(...WRITERS), requireLive, async (c) => {
+    app.delete(`/api/${path}/:nif`, requireScope(...WRITERS), async (c) => {
       const key = nif.safeParse(c.req.param('nif'));
       if (!key.success) return c.json(err('validation', `invalid ${path}`), 400);
       const db = c.env.DB;

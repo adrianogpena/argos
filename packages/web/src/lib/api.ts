@@ -6,7 +6,6 @@ export type ErrorKind =
   | 'validation'
   | 'not_found'
   | 'conflict'
-  | 'mirror_readonly'
   | 'limit'
   | 'network'
   | 'server';
@@ -43,8 +42,7 @@ export const resetTokenCache = (): void => {
   memoryToken = undefined;
 };
 
-const kindFor = (status: number, code: unknown): ErrorKind => {
-  if (code === 'mirror_readonly') return 'mirror_readonly';
+const kindFor = (status: number): ErrorKind => {
   if (status === 401 || status === 403) return 'auth';
   if (status === 429) return 'rate_limited';
   if (status === 404) return 'not_found';
@@ -89,7 +87,7 @@ export const request = async <T>(path: string, opts: RequestOptions = {}): Promi
     const e = (data as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error;
     const retry = Number(res.headers.get('Retry-After'));
     throw new ApiError(
-      kindFor(res.status, e?.code),
+      kindFor(res.status),
       res.status,
       e?.message ?? `Erro ${res.status}`,
       Number.isFinite(retry) && retry > 0 ? retry : undefined,
@@ -110,8 +108,6 @@ export const messageFor = (e: unknown): string => {
         : 'Muitas tentativas.';
     case 'network':
       return 'Sem conexão. Mostrando o que está salvo neste aparelho.';
-    case 'mirror_readonly':
-      return 'Espelho do Argos atual: somente leitura.';
     case 'conflict':
       return 'Mudou em outro aparelho.';
     default:

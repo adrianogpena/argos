@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { LIVE, MIRROR, pair } from './helpers.js';
+import { APP_RW, pair } from './helpers.js';
 
 const unirStub = async (page: Page): Promise<void> => {
   await page.route('https://paragens.amp.pt/**', async (route) => {
@@ -18,9 +18,9 @@ const unirStub = async (page: Page): Promise<void> => {
   });
 };
 
-test('espelho: Metro com estação, destino, favorita e persistência no aparelho', async ({ page }) => {
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/transporte/metro`);
+test('Metro com estação, destino, favorita e persistência no aparelho', async ({ page }) => {
+  await pair(page, APP_RW);
+  await page.goto(`${APP_RW}/transporte/metro`);
   await expect(page.getByText('Escolha uma estação.')).toBeVisible();
   await page.getByLabel('Estação', { exact: true }).selectOption('A');
   await expect(page.locator('.bus').first()).toContainText('para Praça Exemplo');
@@ -39,29 +39,29 @@ test('espelho: Metro com estação, destino, favorita e persistência no aparelh
   await expect(page.locator('.bus').count()).resolves.toBeGreaterThan(10);
 });
 
-test('espelho: Metro avisa feed vencido', async ({ page }) => {
-  await pair(page, MIRROR);
+test('Metro avisa feed vencido', async ({ page }) => {
+  await pair(page, APP_RW);
   await page.route('**/gtfs/metro/net.json', async (route) => {
     const r = await route.fetch();
     const j = await r.json();
     await route.fulfill({ json: { ...j, feed: { start: '20200101', end: '20200102', version: '' } } });
   });
-  await page.goto(`${MIRROR}/transporte/metro`);
+  await page.goto(`${APP_RW}/transporte/metro`);
   await expect(page.getByText('Horário do Metro vencido')).toBeVisible();
 });
 
-test('espelho: Metro avisa feed perto de vencer (30 dias) e não avisa com folga', async ({ page }) => {
+test('Metro avisa feed perto de vencer (30 dias) e não avisa com folga', async ({ page }) => {
   const feedEnd = (days: number): string => {
     const d = new Date(Date.now() + days * 864e5);
     return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   };
   let end = feedEnd(10);
-  await pair(page, MIRROR);
+  await pair(page, APP_RW);
   await page.route('**/gtfs/metro/net.json', async (route) => {
     const j = await (await route.fetch()).json();
     await route.fulfill({ json: { ...j, feed: { start: '20200101', end, version: '' } } });
   });
-  await page.goto(`${MIRROR}/transporte/metro`);
+  await page.goto(`${APP_RW}/transporte/metro`);
   await expect(page.getByText('Horário do Metro perto de vencer')).toBeVisible();
   await expect(page.getByText('Horário do Metro vencido')).toHaveCount(0);
   end = feedEnd(60);
@@ -70,10 +70,10 @@ test('espelho: Metro avisa feed perto de vencer (30 dias) e não avisa com folga
   await expect(page.getByText('perto de vencer')).toHaveCount(0);
 });
 
-test('espelho: Unir semeada pelo espelho, apelido, 10 por vez, percurso e cache no aparelho', async ({ page }) => {
+test('Unir semeada, apelido, 10 por vez, percurso e cache no aparelho', async ({ page }) => {
   await unirStub(page);
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/transporte`);
+  await pair(page, APP_RW);
+  await page.goto(`${APP_RW}/transporte`);
   await expect(page).toHaveURL(/\/transporte\/unir$/);
   await expect(page.locator('.bus')).toHaveCount(10);
   await expect(page.getByLabel('Paragem', { exact: true }).locator('option').first()).toHaveText('Casa Exemplo');
@@ -101,25 +101,25 @@ test('espelho: Unir semeada pelo espelho, apelido, 10 por vez, percurso e cache 
   expect(days).toBeGreaterThan(2);
 });
 
-test('ao vivo: favorita do Metro grava em prefs bus.setup e aparece em outro aparelho', async ({ page, browser }) => {
-  await pair(page, LIVE);
-  await page.goto(`${LIVE}/transporte/metro`);
+test('favorita do Metro grava em prefs bus.setup e aparece em outro aparelho', async ({ page, browser }) => {
+  await pair(page, APP_RW);
+  await page.goto(`${APP_RW}/transporte/metro`);
   await page.getByLabel('Estação', { exact: true }).selectOption('B');
   await page.getByRole('button', { name: '☆ Favoritar' }).click();
   await expect(page.getByRole('button', { name: '★ Favorita' })).toBeVisible();
   const other = await browser.newPage({ viewport: { width: 412, height: 915 } });
-  await pair(other, LIVE);
+  await pair(other, APP_RW);
   await expect(async () => {
-    await other.goto(`${LIVE}/transporte/metro`);
+    await other.goto(`${APP_RW}/transporte/metro`);
     await expect(other.getByLabel('Estação', { exact: true }).locator('optgroup').first()).toHaveAttribute('label', 'Favoritas', {
       timeout: 1500,
     });
   }).toPass();
 });
 
-test('espelho: adicionar linha STCP, minha paragem, rastreio ao vivo, configurações e persistência', async ({ page }) => {
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/transporte/unir`);
+test('adicionar linha STCP, minha paragem, rastreio ao vivo, configurações e persistência', async ({ page }) => {
+  await pair(page, APP_RW);
+  await page.goto(`${APP_RW}/transporte/unir`);
   await page.getByRole('button', { name: '+ Adicionar linha' }).click();
   const dlg = page.getByRole('dialog');
   await dlg.getByRole('button', { name: 'Adicionar linha' }).click();

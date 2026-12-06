@@ -8,10 +8,9 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export const AUDIT_RETENTION_DAYS = 90;
 const PAGE_MAX = 200;
 
-/** Gravação auditável: método de escrita em /api/*, aceita (2xx). O sync do espelho fica de fora (centenas de lotes). */
+/** Gravação auditável: método de escrita em /api/*, aceita (2xx). */
 export const isAuditedWrite = (method: string, path: string, status: number): boolean =>
   path.startsWith('/api/') &&
-  !path.startsWith('/api/mirror/') &&
   !READ_METHODS.has(method) &&
   status >= 200 &&
   status < 300;

@@ -1,25 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { harness } from './helpers.js';
 
-type H = ReturnType<typeof harness>;
-const live = (h: H) => h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
 const fuel = { date: '2026-12-01', odometerKm: 1000, liters: 40.5, totalCents: 6000, full: true };
 
 describe('gravação de Carro, Saúde, preferências e comerciantes', () => {
-  it('modo espelho: 409 mirror_readonly; mcp não grava', async () => {
-    const h = harness();
-    const app = await h.addDevice('app');
-    const mcp = await h.addDevice('mcp');
-    const r = await h.req('/api/car/fuel', { method: 'POST', token: app.token, body: fuel });
-    expect(r.status).toBe(409);
-    expect(((await r.json()) as { error: { code: string } }).error.code).toBe('mirror_readonly');
-    live(h);
-    expect((await h.req('/api/car/fuel', { method: 'POST', token: mcp.token, body: fuel })).status).toBe(403);
-  });
-
   it('abastecimento: cria, edita com rev, apaga com rev', async () => {
     const h = harness();
-    live(h);
     const { token } = await h.addDevice('app');
     const c = await h.req('/api/car/fuel', { method: 'POST', token, body: fuel });
     expect(c.status).toBe(201);
@@ -48,7 +34,6 @@ describe('gravação de Carro, Saúde, preferências e comerciantes', () => {
 
   it('manutenção e estado do carro', async () => {
     const h = harness();
-    live(h);
     const { token } = await h.addDevice('app');
     expect(
       (
@@ -75,7 +60,6 @@ describe('gravação de Carro, Saúde, preferências e comerciantes', () => {
 
   it('membros e medidas de saúde; medida repetida substitui', async () => {
     const h = harness();
-    live(h);
     const { token } = await h.addDevice('app');
     const m = await h.req('/api/health/members', {
       method: 'POST',
@@ -99,7 +83,6 @@ describe('gravação de Carro, Saúde, preferências e comerciantes', () => {
 
   it('apagar o membro apaga medidas, exames e resultados (cascata)', async () => {
     const h = harness();
-    live(h);
     const { token } = await h.addDevice('app');
     const { id } = (await (
       await h.req('/api/health/members', { method: 'POST', token, body: { name: 'Fulano Exemplo', kind: 'human' } })
@@ -125,7 +108,6 @@ describe('gravação de Carro, Saúde, preferências e comerciantes', () => {
 
   it('preferências com rev e chave fechada', async () => {
     const h = harness();
-    live(h);
     const { token } = await h.addDevice('app');
     expect(((await (await h.req('/api/prefs/card.plan', { token })).json()) as { rev: number }).rev).toBe(0);
     expect(
@@ -143,7 +125,6 @@ describe('gravação de Carro, Saúde, preferências e comerciantes', () => {
 
   it('comerciantes: upsert por NIF e apaga', async () => {
     const h = harness();
-    live(h);
     const { token } = await h.addDevice('app');
     expect(
       (await h.req('/api/merchants/123456789', { method: 'PUT', token, body: { name: 'Loja Exemplo' } })).status,
@@ -167,7 +148,6 @@ describe('gravação de Carro, Saúde, preferências e comerciantes', () => {
 
   it('preço do combustível por posto e dia', async () => {
     const h = harness();
-    live(h);
     const { token } = await h.addDevice('app');
     const body = { stationId: 'p1', date: '2026-12-01', priceMilli: 1659 };
     expect((await h.req('/api/car/prices', { method: 'POST', token, body })).status).toBe(201);

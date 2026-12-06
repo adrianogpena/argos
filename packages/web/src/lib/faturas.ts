@@ -81,7 +81,6 @@ export const saveErrorText = (e: unknown): string => {
     if (e.kind === 'conflict' && d?.reason === 'has_receipt')
       return `Já importada com itens (${d.store || 'fatura digital'}): não salvei.`;
     if (e.kind === 'auth') return 'Token recusado. Pareie de novo.';
-    if (e.kind === 'mirror_readonly') return 'Espelho do Argos atual: somente leitura.';
     return e.message;
   }
   return e instanceof Error ? e.message : 'Não consegui salvar.';

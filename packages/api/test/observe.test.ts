@@ -10,7 +10,6 @@ const stats = (d: ReturnType<typeof harness>['d']) =>
 describe('auditoria de gravações (M12)', () => {
   it('registra só gravações aceitas, sem corpo nem query, com o aparelho', async () => {
     const { req, addDevice, d } = harness();
-    d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
     const app = await addDevice('app');
     const ok = await req('/api/car/prices?x=segredo', {
       method: 'POST',
@@ -27,23 +26,21 @@ describe('auditoria de gravações (M12)', () => {
     expect(JSON.stringify(d.prepare('SELECT * FROM write_audit').all())).not.toMatch(/segredo|1500/);
   });
 
-  it('em modo espelho a gravação recusada (409) não entra na auditoria, só no contador de 4xx', async () => {
+  it('a gravação recusada (400) não entra na auditoria, só no contador de 4xx', async () => {
     const { req, addDevice, d } = harness();
-    d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'mirror')").run();
     const app = await addDevice('app');
     const res = await req('/api/car/prices', {
       method: 'POST',
       token: app.token,
-      body: { stationId: '9', date: '2026-12-01', priceMilli: 1500 },
+      body: { stationId: '9', date: 'ontem', priceMilli: 1500 },
     });
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(400);
     expect(rows(d)).toEqual([]);
     expect(stats(d)).toEqual([{ requests: 1, writes: 0, errors4xx: 1, errors5xx: 0 }]);
   });
 
   it('GET /api/audit só para admin e pagina do mais novo para o mais antigo', async () => {
-    const { req, addDevice, d } = harness();
-    d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
+    const { req, addDevice } = harness();
     const admin = await addDevice('admin');
     const app = await addDevice('app');
     for (const date of ['2026-12-01', '2026-12-02', '2026-12-03'])
@@ -72,7 +69,6 @@ describe('auditoria de gravações (M12)', () => {
 describe('contadores do dia (M13)', () => {
   it('conta requisições, gravações e erros, e /api/status os devolve com os jobs', async () => {
     const { req, addDevice, d } = harness();
-    d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
     d.prepare("INSERT INTO job_runs (job, at, ok, note) VALUES ('backup', 'x', 1, 'fora do dia do backup')").run();
     const app = await addDevice('app');
     await req('/api/ping');

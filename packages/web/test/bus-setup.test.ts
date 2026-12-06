@@ -14,7 +14,6 @@ vi.mock('../src/lib/api.js', async (orig) => {
   };
 });
 const { loadSetup, saveSetup, SETUP_KEY } = await import('../src/lib/bus-setup.js');
-const { session } = await import('../src/lib/session.svelte.js');
 
 const remote = { v: 1, lines: [{ key: 'r', short: '200' }], unirStops: ['vng:1'] };
 const mine = { v: 1, lines: [{ key: 'm', short: '300' }] };
@@ -23,25 +22,10 @@ beforeEach(async () => {
   for (const k of await kvKeys('')) await kvDel(k);
   calls.length = 0;
   server = remote;
-  session.mode = 'mirror';
 });
 
-describe('configuração dos ônibus (decisão: em espelho só no aparelho)', () => {
-  it('espelho: o servidor semeia sem ser copiado; a edição local passa a valer; gravar não chama a API', async () => {
-    const first = await loadSetup();
-    expect(first.lines).toHaveLength(1);
-    expect(first.unirStops).toEqual(['vng:1']);
-    expect(await kvGet(SETUP_KEY)).toBeUndefined();
-    first.metroFav = ['A'];
-    await saveSetup(first);
-    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(0);
-    const second = await loadSetup();
-    expect(second.metroFav).toEqual(['A']);
-    expect(second.unirStops).toEqual(['vng:1']);
-  });
-
-  it('ao vivo: o servidor manda, vira cópia local e a gravação usa a revisão', async () => {
-    session.mode = 'live';
+describe('configuração dos ônibus', () => {
+  it('o servidor manda, vira cópia local e a gravação usa a revisão', async () => {
     await kvSet(SETUP_KEY, mine);
     const s = await loadSetup();
     expect(s.lines[0]?.key).toBe('r');

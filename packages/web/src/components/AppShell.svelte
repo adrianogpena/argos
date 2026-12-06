@@ -47,9 +47,6 @@ $effect(() => {
         <button class="btn ghost" type="button" onclick={() => void unpair()}>Parear de novo</button>
       </p>
     {/if}
-    {#if session.mode === 'mirror'}
-      <p class="banner" role="status">Espelho do Argos atual — somente leitura.</p>
-    {/if}
     {#if session.offline}
       <p class="banner" role="status">Sem conexão{session.savedAt ? `: dados salvos de ${hhmm(session.savedAt)}` : ''}.</p>
     {/if}

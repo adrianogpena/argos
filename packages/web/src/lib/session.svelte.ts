@@ -11,16 +11,12 @@ export interface DeviceInfo {
 export const session = $state({
   paired: null as boolean | null,
   device: null as DeviceInfo | null,
-  mode: 'mirror' as 'mirror' | 'live',
-  lastSync: null as string | null,
   savedAt: null as number | null,
   tokenError: false,
   offline: typeof navigator === 'undefined' ? false : !navigator.onLine,
   pending: 0,
   update: null as (() => void) | null,
 });
-
-export const readonly = (): boolean => session.mode === 'mirror';
 
 export const refreshSession = async (): Promise<void> => {
   session.paired = (await getToken()) !== null;
@@ -39,13 +35,11 @@ export const refreshSession = async (): Promise<void> => {
       }
     },
   );
-  await swr<{ ok: true; mode: 'mirror' | 'live'; lastSync: string | null }>(
+  await swr<{ ok: true }>(
     'status',
     () => request('/api/status'),
     (s) => {
       if (s.data) {
-        session.mode = s.data.mode;
-        session.lastSync = s.data.lastSync;
         session.savedAt = s.savedAt;
       }
     },
@@ -71,7 +65,7 @@ export const unpair = async (): Promise<void> => {
 };
 
 export const flushPending = async (): Promise<void> => {
-  if (session.mode === 'mirror' || session.offline) return;
+  if (session.offline) return;
   const r = await flushQueue();
   session.pending = r.pending;
 };

@@ -1,6 +1,5 @@
 import { request } from './api.js';
 import { kvGet, kvSet } from './kv.js';
-import { session } from './session.svelte.js';
 
 export interface BusSettings {
   count: number;
@@ -85,8 +84,7 @@ export const SETUP_KEY = 'bus.setup';
 let rev = 0;
 
 /**
- * Lê a configuração (decisão do dono): em espelho as edições ficam só neste aparelho (IndexedDB), semeadas pelo
- * `prefs bus.setup` do espelho; ao vivo vale o servidor e a cópia local serve de reserva sem rede.
+ * Lê a configuração: vale o servidor (`prefs bus.setup`) e a cópia local (IndexedDB) serve de reserva sem rede.
  */
 export const loadSetup = async (): Promise<BusSetup> => {
   const local = await kvGet<unknown>(SETUP_KEY).catch(() => undefined);
@@ -98,18 +96,16 @@ export const loadSetup = async (): Promise<BusSetup> => {
   } catch {
     /* sem rede: segue com a cópia do aparelho */
   }
-  // Ao vivo, o servidor manda. Em espelho ele é só leitura: a cópia editada neste aparelho vale, e o servidor só semeia a primeira.
-  const pick = session.mode === 'live' ? (server ?? local) : (local ?? server);
+  // O servidor manda; sem rede, vale a cópia deste aparelho.
+  const pick = server ?? local;
   const v = normalizeSetup(pick);
-  // Só o servidor ao vivo vira cópia local; em espelho o espelho continua valendo até a primeira edição neste aparelho.
-  if (session.mode === 'live' && pick && pick === server) await kvSet(SETUP_KEY, v).catch(() => undefined);
+  if (pick && pick === server) await kvSet(SETUP_KEY, v).catch(() => undefined);
   return v;
 };
 
 export const saveSetup = async (input: BusSetup): Promise<void> => {
   const setup = JSON.parse(JSON.stringify(input)) as BusSetup; // $state é Proxy: o IndexedDB não clona
   await kvSet(SETUP_KEY, setup).catch(() => undefined);
-  if (session.mode !== 'live') return;
   try {
     await request(`/api/prefs/${SETUP_KEY}`, { method: 'PUT', body: { value: setup, rev } });
     rev += 1;

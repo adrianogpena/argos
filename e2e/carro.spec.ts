@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { LIVE, MIRROR, pair } from './helpers.js';
+import { APP, APP_RW, pair } from './helpers.js';
 
 const dgeg = JSON.parse(readFileSync(join(process.cwd(), 'packages/web/dev/fixtures/car.json'), 'utf8')).dgeg as {
   station: unknown;
@@ -20,13 +20,11 @@ const mockDgeg = async (page: Page): Promise<void> => {
   });
 };
 
-test('espelho: Resumo com lembretes, tanque, números, gasóleo, portagens e sem botões de escrita', async ({ page }) => {
+test('Resumo com lembretes, tanque, números, gasóleo, portagens', async ({ page }) => {
   await mockDgeg(page);
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/carro`);
+  await pair(page, APP);
+  await page.goto(`${APP}/carro`);
   await expect(page).toHaveURL(/\/carro\/resumo$/);
-  await expect(page.getByRole('button', { name: '+ Abastecer' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Editar' })).toHaveCount(0);
 
   const reminders = page.locator('.panel', { has: page.getByRole('heading', { name: 'Lembretes' }) });
   await expect(reminders.getByText('Seguro')).toBeVisible();
@@ -43,32 +41,31 @@ test('espelho: Resumo com lembretes, tanque, números, gasóleo, portagens e sem
   await expect(page.getByText('1,699 €/l')).toBeVisible();
   await expect(page.getByText('▲ subiu 0,079')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Preços anteriores do posto' }).getByText('▼ desceu 0,030')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Trocar posto' })).toHaveCount(0);
 
   await expect(page.getByRole('heading', { name: 'Portagens e estacionamento' })).toBeVisible();
   await expect(page.getByText('Entrada Exemplo > Saída Exemplo')).toBeVisible();
   await expect(page.getByRole('group', { name: 'Consumo por abastecimento' })).toBeVisible();
 });
 
-test('espelho: abas lembram a última e mostram as listas', async ({ page }) => {
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/carro`);
+test('abas lembram a última e mostram as listas', async ({ page }) => {
+  await pair(page, APP);
+  await page.goto(`${APP}/carro`);
   await page.getByRole('tab', { name: 'Abastecimentos' }).click();
   await expect(page).toHaveURL(/\/carro\/abastecimentos$/);
   await expect(page.locator('.list li')).toHaveCount(4);
   await expect(page.getByText('25,00 l · € 42,50 · € 1,700/l').first()).toBeVisible();
   await expect(page.getByText('30,00 l · € 48,00 · € 1,600/l · parcial · Posto Outro')).toBeVisible();
-  await page.goto(`${MIRROR}/carro`);
+  await page.goto(`${APP}/carro`);
   await expect(page).toHaveURL(/\/carro\/abastecimentos$/);
   await page.getByRole('tab', { name: 'Registros' }).click();
   await expect(page.getByText('Troca de óleo · 01/06/2026')).toBeVisible();
   await expect(page.getByText('tanque ≈ 27 l (60%) · autonomia 300 km · painel 6,2 l/100 km')).toBeVisible();
 });
 
-test('ao vivo: abastecer, validar, editar e apagar', async ({ page }) => {
+test('abastecer, validar, editar e apagar', async ({ page }) => {
   await mockDgeg(page);
-  await pair(page, LIVE);
-  await page.goto(`${LIVE}/carro/abastecimentos`);
+  await pair(page, APP_RW);
+  await page.goto(`${APP_RW}/carro/abastecimentos`);
   await page.getByRole('button', { name: '+ Abastecer' }).click();
   const dlg = page.getByRole('dialog');
   await expect(dlg.getByLabel('Km do odômetro')).toHaveValue('11800');
@@ -103,9 +100,9 @@ test('ao vivo: abastecer, validar, editar e apagar', async ({ page }) => {
   await expect(page.locator('.list li')).toHaveCount(4);
 });
 
-test('ao vivo: odômetro com nível e manutenção com lembrete', async ({ page }) => {
-  await pair(page, LIVE);
-  await page.goto(`${LIVE}/carro/registros`);
+test('odômetro com nível e manutenção com lembrete', async ({ page }) => {
+  await pair(page, APP_RW);
+  await page.goto(`${APP_RW}/carro/registros`);
   await page.getByRole('button', { name: '+ Odômetro' }).click();
   const dlg = page.getByRole('dialog');
   await dlg.getByLabel('Km do odômetro').fill('');
@@ -134,10 +131,10 @@ test('ao vivo: odômetro com nível e manutenção com lembrete', async ({ page 
   await expect(page.locator('.panel', { has: page.getByRole('heading', { name: 'Lembretes' }) }).getByText('Pneus')).toBeVisible();
 });
 
-test('ao vivo: trocar o posto favorito pela lista da DGEG e capacidade do tanque', async ({ page }) => {
+test('trocar o posto favorito pela lista da DGEG e capacidade do tanque', async ({ page }) => {
   await mockDgeg(page);
-  await pair(page, LIVE);
-  await page.goto(`${LIVE}/carro/resumo`);
+  await pair(page, APP_RW);
+  await page.goto(`${APP_RW}/carro/resumo`);
   await page.getByRole('button', { name: 'Trocar posto' }).click();
   const dlg = page.getByRole('dialog');
   await dlg.getByLabel(/Procurar posto/).fill('cidade exemplo');
@@ -155,18 +152,18 @@ test('ao vivo: trocar o posto favorito pela lista da DGEG e capacidade do tanque
 
 test('DGEG fora do ar: aviso sem quebrar a tela', async ({ page }) => {
   await page.route('https://precoscombustiveis.dgeg.gov.pt/**', (route) => route.abort());
-  await pair(page, MIRROR);
-  await page.goto(`${MIRROR}/carro/resumo`);
+  await pair(page, APP);
+  await page.goto(`${APP}/carro/resumo`);
   await expect(page.getByText('Não consegui consultar o preço agora.')).toBeVisible();
   await expect(page.locator('.tiles')).toContainText('Odômetro');
 });
 
-test('espelho: o Resumo aparece mesmo quando preços e portagens não respondem', async ({ page }) => {
+test('o Resumo aparece mesmo quando preços e portagens não respondem', async ({ page }) => {
   await mockDgeg(page);
-  await pair(page, MIRROR);
+  await pair(page, APP);
   await page.route('**/api/car/prices**', () => new Promise(() => undefined));
   await page.route('**/api/car/tolls**', () => new Promise(() => undefined));
-  await page.goto(`${MIRROR}/carro`);
+  await page.goto(`${APP}/carro`);
   await expect(page.locator('.tiles')).toContainText('Odômetro');
   await expect(page.getByText('Carregando…')).toHaveCount(0);
 });

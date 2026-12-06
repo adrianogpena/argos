@@ -18,11 +18,7 @@ export const exportTables = async (db: AppEnv['Bindings']['DB']): Promise<string
 
 export const loadStatus = async (db: D1, now: number = Date.now()) => {
   const { results } = await db.prepare('SELECT key, value FROM app_meta').all<{ key: string; value: string }>();
-  const meta = Object.fromEntries(results.map((r) => [r.key, r.value]));
-  const last = await db
-    .prepare('SELECT finished_at AS finishedAt FROM sync_runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1')
-    .first<{ finishedAt: string }>();
-  const { mode, ...feeds } = meta;
+  const feeds = Object.fromEntries(results.filter((r) => r.key !== 'mode').map((r) => [r.key, r.value]));
   const day = new Date(now).toISOString().slice(0, 10);
   const stats = await db
     .prepare('SELECT requests, writes, errors4xx, errors5xx FROM daily_stats WHERE day = ?')
@@ -32,8 +28,6 @@ export const loadStatus = async (db: D1, now: number = Date.now()) => {
     .prepare('SELECT job, at, ok, note FROM job_runs ORDER BY job')
     .all<{ job: string; at: string; ok: number; note: string | null }>();
   return {
-    mode: mode ?? 'mirror',
-    lastSync: last?.finishedAt ?? null,
     meta: feeds,
     today: stats ?? { requests: 0, writes: 0, errors4xx: 0, errors5xx: 0 },
     day,

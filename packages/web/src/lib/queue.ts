@@ -36,7 +36,7 @@ const defaultSend: Send = (op) => {
 };
 
 /**
- * Envia a fila em ordem. Rede fora ou espelho somente leitura: para e mantém o resto.
+ * Envia a fila em ordem. Rede fora ou servidor indisponível: para e mantém o resto.
  * Conflito, validação ou autorização: descarta a operação e informa.
  */
 export const flushQueue = async (send: Send = defaultSend): Promise<FlushResult> => {
@@ -52,7 +52,7 @@ export const flushQueue = async (send: Send = defaultSend): Promise<FlushResult>
     } catch (e) {
       if (
         e instanceof ApiError &&
-        (e.kind === 'network' || e.kind === 'mirror_readonly' || e.kind === 'server' || e.kind === 'rate_limited')
+        (e.kind === 'network' || e.kind === 'server' || e.kind === 'rate_limited')
       )
         break;
       dropped.push({ op, kind: e instanceof ApiError ? e.kind : 'server' });

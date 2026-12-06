@@ -34,20 +34,8 @@ describe('Gastos › Lançamentos (lógica)', () => {
   });
 });
 
-describe('Gastos › Lançamentos (tela)', () => {
-  it('lista, mostra revisar e esconde ações no modo espelho', async () => {
-    const { container, findByText } = render(Lancamentos, { month: '2026-12', onchanged: () => {} });
-    await findByText('Revisar (3)');
-    expect(container.textContent).toContain('palpite: confira');
-    expect(container.textContent).toContain('definir categoria');
-    expect(container.querySelector('.acts')).toBeNull();
-  });
-});
-
-describe('Gastos › Lançamentos (ao vivo)', () => {
+describe('Gastos › Lançamentos', () => {
   it('abre o formulário, recusa vazio e mostra os parecidos', async () => {
-    const { session } = await import('../src/lib/session.svelte.js');
-    session.mode = 'live';
     const { container, findByText, getAllByText, getByText } = render(Lancamentos, {
       month: '2026-12',
       onchanged: () => {},
@@ -60,6 +48,5 @@ describe('Gastos › Lançamentos (ao vivo)', () => {
     await findByText('Novo gasto');
     fireEvent.click(getByText('Salvar'));
     await findByText('Confira o valor.');
-    session.mode = 'mirror';
   });
 });

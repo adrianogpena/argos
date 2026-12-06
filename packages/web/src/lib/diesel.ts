@@ -78,7 +78,7 @@ export const change = (items: ApiPrice[], price: CachedPrice): number | null => 
 export const alreadyRecorded = (items: ApiPrice[], price: CachedPrice): boolean =>
   items.some((r) => Number(r.stationId) === price.id && r.date === price.updated && r.priceMilli === price.priceMilli);
 
-/** Grava o preço novo visto. Em espelho (409) ou sem rede, segue sem registrar: o histórico não é crítico. */
+/** Grava o preço novo visto. Com erro da API ou sem rede, segue sem registrar: o histórico não é crítico. */
 export const recordPrice = async (price: CachedPrice): Promise<boolean> => {
   try {
     await request('/api/car/prices', {

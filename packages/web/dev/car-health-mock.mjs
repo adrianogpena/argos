@@ -67,12 +67,11 @@ const ENTITIES = {
 };
 
 /** Responde as rotas de Carro e Saúde do mock. Devolve `true` quando tratou o pedido. */
-export const carHealth = (req, res, url, live, readBody, send) => {
+export const carHealth = (req, res, url, readBody, send) => {
   const p = url.pathname;
   const get = req.method === 'GET';
   for (const [base, [list, map]] of Object.entries(ENTITIES)) {
     if (get && p === base) return ok(send, res, { items: list });
-    if (!live) continue;
     if (req.method === 'POST' && p === base)
       return later(readBody, req, (b) => {
         const row = { id: newId(base.split('/').pop()), rev: 1, ...map(b) };
@@ -102,7 +101,7 @@ export const carHealth = (req, res, url, live, readBody, send) => {
   }
   if (get && p === '/api/car/tolls') return ok(send, res, { from: '2026-06', items: car.tolls, totals: [] });
   if (get && p === '/api/car/prices') return ok(send, res, { items: car.prices, next: null });
-  if (p === '/api/car/prices' && live && req.method === 'POST')
+  if (p === '/api/car/prices' && req.method === 'POST')
     return later(readBody, req, (b) => {
       car.prices.unshift({ stationId: b.stationId, date: b.date, priceMilli: b.priceMilli, source: 'app' });
       ok(send, res, {}, 201);
@@ -112,7 +111,7 @@ export const carHealth = (req, res, url, live, readBody, send) => {
     const key = pref[1];
     if (get)
       return reply(send, res, 200, { ok: true, key, value: prefs[key]?.value ?? null, rev: prefs[key]?.rev ?? 0 });
-    if (live && req.method === 'PUT')
+    if (req.method === 'PUT')
       return later(readBody, req, (b) => {
         prefs[key] = { value: b.value, rev: (prefs[key]?.rev ?? 0) + 1 };
         ok(send, res, { key, rev: prefs[key].rev });
@@ -122,7 +121,7 @@ export const carHealth = (req, res, url, live, readBody, send) => {
     const m = url.searchParams.get('member');
     return ok(send, res, { items: health.measures.filter((x) => !m || x.member === m) });
   }
-  if (live && p === '/api/health/measures' && req.method === 'POST')
+  if (p === '/api/health/measures' && req.method === 'POST')
     return later(readBody, req, (b) => {
       const i = health.measures.findIndex((x) => x.member === b.memberId && x.metric === b.metric && x.date === b.date);
       const row = {
@@ -137,7 +136,7 @@ export const carHealth = (req, res, url, live, readBody, send) => {
       ok(send, res, {}, 201);
     });
   const meas = /^\/api\/health\/measures\/([^/]+)$/.exec(p);
-  if (live && meas && req.method === 'DELETE') {
+  if (meas && req.method === 'DELETE') {
     health.measures = health.measures.filter((x) => x.id !== meas[1]);
     return ok(send, res, {});
   }

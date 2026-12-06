@@ -17,7 +17,6 @@ const call = async (h: H, token: string, name: string, args: unknown = {}) => {
   return { isError: !!r.isError, data: r.isError ? text : JSON.parse(text) };
 };
 
-const live = (h: H) => h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
 const count = (h: H, sql: string) => (h.d.prepare(sql).get() as { n: number }).n;
 const expense = (
   h: H,
@@ -87,18 +86,14 @@ const items = [
 ];
 
 describe('rotas fiscal-docs', () => {
-  it('em espelho recusa gravar; cli não escreve', async () => {
+  it('o escopo cli não escreve', async () => {
     const h = harness();
-    const app = await h.addDevice('app');
     const cli = await h.addDevice('cli');
-    expect((await h.req('/api/fiscal-docs', { method: 'POST', token: app.token, body: doc })).status).toBe(409);
-    await live(h);
     expect((await h.req('/api/fiscal-docs', { method: 'POST', token: cli.token, body: doc })).status).toBe(403);
   });
 
   it('cria, recusa repetido, grava itens só se a soma fecha e apaga', async () => {
     const h = harness();
-    await live(h);
     const { token } = await h.addDevice('app');
     const post = (path: string, body: unknown) => h.req(path, { method: 'POST', token, body });
     const r = await post('/api/fiscal-docs', doc);
@@ -134,7 +129,6 @@ describe('rotas fiscal-docs', () => {
 describe('vínculo talão↔nota', () => {
   it('liga talões a notas, ignora os já ligados e protege o talão de PDF ao refazer itens', async () => {
     const h = harness();
-    await live(h);
     const { token } = await h.addDevice('app');
     const post = (path: string, body: unknown) => h.req(path, { method: 'POST', token, body });
     const { id } = (await (await post('/api/fiscal-docs', doc)).json()) as { id: string };
@@ -183,9 +177,7 @@ describe('ferramentas de faturas', () => {
     expect(dry.data.items[0].check.ok).toBe(true);
     expect(dry.data.items[0].link).toMatchObject({ targetId: 'b1' });
     expect(dry.data.items[1].error).toMatch(/parse/);
-    expect((await call(h, token, 'receipts_import', { ...args, apply: true })).isError).toBe(true);
 
-    await live(h);
     const w = await call(h, token, 'receipts_import', { ...args, apply: true });
     expect(w.data.applied).toBe(true);
     expect(count(h, 'SELECT count(*) AS n FROM receipts')).toBe(1);
@@ -200,7 +192,6 @@ describe('ferramentas de faturas', () => {
   it('receipts_lines lista e receipts_set_need altera só com apply', async () => {
     const h = harness();
     const { token } = await h.addDevice('mcp');
-    await live(h);
     await call(h, token, 'receipts_import', { items: [{ text: PINGO }], apply: true });
     const lines = await call(h, token, 'receipts_lines', { month: '2026-03' });
     expect(lines.data.items).toHaveLength(6);
@@ -220,7 +211,6 @@ describe('ferramentas de faturas', () => {
   it('reconcile_run liga talões livres ao gasto de mesmo valor e não repete', async () => {
     const h = harness();
     const { token } = await h.addDevice('mcp');
-    await live(h);
     h.d
       .prepare(
         "INSERT INTO receipts (id, store, date, paid_cents, source, updated_at) VALUES ('r1', 'Mercado Exemplo', '2026-11-05', 1200, 'pdf', 'x'), ('r2', 'Mercado Exemplo', '2026-11-06', 1300, 'pdf', 'x')",
@@ -246,7 +236,6 @@ describe('ferramentas de faturas', () => {
   it('reconcile_run qr liga documentos fiscais; receipt e fiscal_doc não disputam o gasto', async () => {
     const h = harness();
     const { token } = await h.addDevice('mcp');
-    await live(h);
     h.d
       .prepare(
         "INSERT INTO fiscal_docs (id, nif, date, total_cents, from_qr, updated_at) VALUES ('d1', '500000000', '2026-11-05', 1200, 1, 'x')",
@@ -267,7 +256,6 @@ describe('ferramentas de faturas', () => {
   it('fuel_link recategoriza o gasto do posto e liga o abastecimento', async () => {
     const h = harness();
     const { token } = await h.addDevice('mcp');
-    await live(h);
     h.d
       .prepare("INSERT OR IGNORE INTO categories (name, sort, builtin) VALUES ('Transporte', 1, 0), ('Mercado', 2, 0)")
       .run();

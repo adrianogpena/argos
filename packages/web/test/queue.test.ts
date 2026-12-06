@@ -37,12 +37,6 @@ describe('fila de escrita', () => {
     expect(await listQueue()).toHaveLength(2);
   });
 
-  it('espelho somente leitura: nada é descartado', async () => {
-    await enqueue(op('a'));
-    const send = vi.fn(async () => Promise.reject(new ApiError('mirror_readonly', 409, 'x')));
-    expect(await flushQueue(send)).toMatchObject({ pending: 1, dropped: [] });
-  });
-
   it('conflito: descarta a operação e segue com as outras', async () => {
     await enqueue(op('a'));
     await enqueue(op('b'));

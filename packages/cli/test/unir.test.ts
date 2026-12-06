@@ -42,7 +42,7 @@ describe('argos unir', () => {
     expect(f).toHaveBeenCalledTimes(3);
   });
 
-  it('monta registros e envia em lotes: simula, depois grava no modo espelho', async () => {
+  it('monta registros e envia em lotes: simula, depois grava', async () => {
     const stops = {
       '1': stop('Parada Exemplo 1', 41.1, [hor('t1', '10:00:00')]),
       '2': stop('Parada Exemplo 2', 41.3, [hor('t1', '10:20:00')]),

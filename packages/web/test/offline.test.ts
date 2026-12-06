@@ -14,7 +14,7 @@ const server = (online: { value: boolean }) =>
     const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
     if (auth !== 'Bearer ag2_ficticio') return json(401, { error: { code: 'auth', message: 'no' } });
     if (path === '/api/me') return json(200, { ok: true, device: { id: 'd1', name: 'Celular', scope: 'app' } });
-    if (path === '/api/status') return json(200, { ok: true, mode: 'mirror', lastSync: '2026-12-05T09:00:00.000Z' });
+    if (path === '/api/status') return json(200, { ok: true });
     return json(404, { error: { code: 'not_found', message: 'x' } });
   });
 
@@ -38,7 +38,7 @@ describe('pareamento, offline e cache', () => {
     expect(session.paired).toBe(false);
     await pairWithCode('ABCD2345');
     expect(await getToken()).toBe('ag2_ficticio');
-    expect(session).toMatchObject({ paired: true, mode: 'mirror', offline: false, tokenError: false });
+    expect(session).toMatchObject({ paired: true, offline: false, tokenError: false });
     expect(session.device?.name).toBe('Celular');
   });
 
@@ -52,12 +52,10 @@ describe('pareamento, offline e cache', () => {
     online.value = false;
     resetTokenCache();
     session.device = null;
-    session.lastSync = null;
     await refreshSession();
     expect(session.paired).toBe(true);
     expect(session.offline).toBe(true);
     expect((session as { device: { name: string } | null }).device?.name).toBe('Celular');
-    expect(session.lastSync).toBe('2026-12-05T09:00:00.000Z');
     expect(session.savedAt).toBe(saved);
   });
 

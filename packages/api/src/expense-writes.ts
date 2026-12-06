@@ -6,7 +6,7 @@ import { err } from './errors.js';
 import { EXPENSE_COLS, type ExpenseRow, toExpense } from './rows.js';
 import { confirmDecisions, decisionsSchema } from './tools.js';
 import type { AppEnv, Clock } from './types.js';
-import { audit, classification, ensureCategory, requireLive, upsertRule } from './write.js';
+import { audit, classification, ensureCategory, upsertRule } from './write.js';
 
 const WRITERS = ['app', 'admin'];
 
@@ -57,7 +57,7 @@ export const expenseWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
   app.use('/api/expenses/apply-rule', async (c, next) => requireScope(...WRITERS)(c, next));
   app.use('/api/rules/:key', async (c, next) => requireScope(...WRITERS)(c, next));
 
-  app.post('/api/expenses', requireLive, async (c) => {
+  app.post('/api/expenses', async (c) => {
     const p = createSchema.safeParse(await body(c));
     if (!p.success) return c.json(err('validation', 'invalid expense'), 400);
     const id = crypto.randomUUID();
@@ -78,7 +78,7 @@ export const expenseWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     return c.json({ ok: true, id, rev: 1 }, 201);
   });
 
-  app.patch('/api/expenses/:id', requireLive, async (c) => {
+  app.patch('/api/expenses/:id', async (c) => {
     const p = patchSchema.safeParse(await body(c));
     if (!p.success) return c.json(err('validation', 'invalid patch'), 400);
     const db = c.env.DB;
@@ -137,13 +137,12 @@ export const expenseWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     } catch (e) {
       const m = e instanceof Error ? e.message : 'failed';
       const code = m.split(':')[0] ?? 'failed';
-      if (code === 'mirror_readonly') return c.json(err(code, m), 409);
       if (code === 'limit') return c.json(err(code, m), 413);
       return c.json(err('validation', m), 400);
     }
   });
 
-  app.post('/api/expenses/:id/confirm', requireLive, async (c) => {
+  app.post('/api/expenses/:id/confirm', async (c) => {
     const p = z.object({ rev: z.number().int().min(1) }).safeParse(await body(c));
     if (!p.success) return c.json(err('validation', 'rev required'), 400);
     const db = c.env.DB;
@@ -168,7 +167,7 @@ export const expenseWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     return c.json({ ok: true, id, rev: row.rev + 1 });
   });
 
-  app.patch('/api/income/:id', requireScope(...WRITERS), requireLive, async (c) => {
+  app.patch('/api/income/:id', requireScope(...WRITERS), async (c) => {
     const p = z
       .object({
         rev: z.number().int().min(1),
@@ -210,7 +209,7 @@ export const expenseWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     return c.json({ ok: true, id, rev: row.rev + 1 });
   });
 
-  app.delete('/api/expenses/:id', requireLive, async (c) => {
+  app.delete('/api/expenses/:id', async (c) => {
     const db = c.env.DB;
     const id = c.req.param('id');
     const row = await db.prepare(ROW).bind(id).first<ExpenseRow & { rev: number }>();
@@ -225,7 +224,7 @@ export const expenseWriteRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     return c.json({ ok: true });
   });
 
-  app.put('/api/rules/:key', requireLive, async (c) => {
+  app.put('/api/rules/:key', async (c) => {
     const p = ruleSchema.safeParse(await body(c));
     if (!p.success) return c.json(err('validation', 'invalid rule'), 400);
     const db = c.env.DB;

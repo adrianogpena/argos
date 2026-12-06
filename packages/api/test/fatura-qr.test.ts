@@ -8,7 +8,6 @@ const QR =
 const QR_ID = '500000000-EXMP1234-123';
 const QR_DIFF = QR.replace('O:10.00', 'O:12.00').replace('H:EXMP1234-123', 'H:EXMP1234-124');
 
-const live = (h: H) => h.d.prepare("INSERT INTO app_meta (key, value) VALUES ('mode', 'live')").run();
 const count = (h: H, sql: string) => (h.d.prepare(sql).get() as { n: number }).n;
 const expense = (h: H, id: string, date: string, cents: number) => {
   h.d.prepare("INSERT OR IGNORE INTO categories (name, sort, builtin) VALUES ('Mercado', 0, 1)").run();
@@ -20,7 +19,6 @@ const expense = (h: H, id: string, date: string, cents: number) => {
 };
 const setup = async () => {
   const h = harness();
-  await live(h);
   const { token } = await h.addDevice('app');
   const send = (path: string, method: string, body?: unknown) => h.req(path, { method, token, body });
   const qr = (raw: string) => send('/api/fiscal-docs/qr', 'POST', { raw });
@@ -78,13 +76,10 @@ describe('POST /api/fiscal-docs/qr', () => {
     expect((await send('/api/fiscal-docs/qr', 'POST', {})).status).toBe(400);
   });
 
-  it('espelho recusa e o escopo cli não escreve', async () => {
+  it('o escopo cli não escreve', async () => {
     const h = harness();
-    const app = await h.addDevice('app');
     const cli = await h.addDevice('cli');
     const post = (token: string) => h.req('/api/fiscal-docs/qr', { method: 'POST', token, body: { raw: QR } });
-    expect((await post(app.token)).status).toBe(409);
-    await live(h);
     expect((await post(cli.token)).status).toBe(403);
   });
 

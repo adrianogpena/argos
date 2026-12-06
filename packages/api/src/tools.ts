@@ -30,7 +30,7 @@ import { all, receiptsCompare, receiptsReport } from './modules.js';
 import { loadStatus } from './system.js';
 import { MONEY_TOOLS } from './tools-card.js';
 import { FATURA_TOOLS } from './tools-fatura.js';
-import { audit, classification, ensureCategory, isLive, updateClassification, upsertRule } from './write.js';
+import { audit, classification, ensureCategory, updateClassification, upsertRule } from './write.js';
 
 export type ToolCtx = { db: D1; now: () => number; deviceId: string };
 
@@ -87,7 +87,6 @@ export const confirmDecisions = async (
     rules: r.rules.length,
   };
   if (!apply) return { applied: false, ...plan };
-  if (!(await isLive(db))) throw new Error('mirror_readonly: banco em modo espelho; nada foi gravado');
   if (r.errors.length) throw new Error(`decisões com erro, nada foi gravado: ${r.errors.join(' | ')}`);
   if (r.updates.length > MAX_UPDATES)
     throw new Error(`limit: ${r.updates.length} lançamentos; envie em lotes de até ${MAX_UPDATES}`);
@@ -119,7 +118,7 @@ export const confirmDecisions = async (
 const BASE_TOOLS: Tool[] = [
   tool({
     name: 'status',
-    description: 'Modo do banco (mirror ou live), data da última sincronização e datas dos feeds.',
+    description: 'Atividade do dia, últimas execuções dos jobs e datas dos feeds.',
     schema: z.object({}),
     readOnly: true,
     run: (_a, { db, now }) => loadStatus(db, now()),
@@ -231,8 +230,7 @@ const BASE_TOOLS: Tool[] = [
         pendingReview: r.report.pendingReview,
       };
       if (!a.apply) return plan;
-      if (!(await isLive(db))) throw new Error('mirror_readonly: banco em modo espelho; nada foi gravado');
-      const out = await validateMonth(db, new Date(now()).toISOString(), deviceId, a.month, {
+          const out = await validateMonth(db, new Date(now()).toISOString(), deviceId, a.month, {
         note: a.note,
         undo: a.undo,
       });
@@ -331,8 +329,7 @@ const BASE_TOOLS: Tool[] = [
       );
       const plan = { applied: false, labeled: out.labeled, rules: out.rules.length, errors: out.errors };
       if (!a.apply) return plan;
-      if (!(await isLive(db))) throw new Error('mirror_readonly: banco em modo espelho; nada foi gravado');
-      if (out.errors.length) throw new Error(`rótulos com erro, nada foi gravado: ${out.errors.join(' | ')}`);
+          if (out.errors.length) throw new Error(`rótulos com erro, nada foi gravado: ${out.errors.join(' | ')}`);
       if (out.updates.length > MAX_UPDATES)
         throw new Error(`limit: ${out.updates.length} lançamentos; envie em lotes de até ${MAX_UPDATES}`);
       if (out.updates.some((u) => !expenseRecord(u).ok))
@@ -386,8 +383,7 @@ const BASE_TOOLS: Tool[] = [
       };
       if (!a.apply) return plan;
       if (a.confirm !== a.key) throw new Error('confirm: repita a chave em confirm para apagar');
-      if (!(await isLive(db))) throw new Error('mirror_readonly: banco em modo espelho; nada foi gravado');
-      if (hit.length > MAX_UPDATES)
+          if (hit.length > MAX_UPDATES)
         throw new Error(`limit: ${hit.length} lançamentos; estreite o intervalo (máx. ${MAX_UPDATES})`);
       const at = new Date(now()).toISOString();
       await db.batch(
@@ -437,8 +433,7 @@ const BASE_TOOLS: Tool[] = [
       };
       const out = { applied: false, existed: !!cur, before: cur ?? null, after: next };
       if (!a.apply) return out;
-      if (!(await isLive(db))) throw new Error('mirror_readonly: banco em modo espelho; nada foi gravado');
-      const at = new Date(now()).toISOString();
+          const at = new Date(now()).toISOString();
       await db.batch([
         ...(next.category ? [ensureCategory(db, next.category)] : []),
         upsertRule(db, at, next),
@@ -463,7 +458,6 @@ const importTool = <S extends z.ZodObject>(
     readOnly: false,
     run: async (args, { db, now, deviceId }) => {
       const a = args as z.infer<S> & { apply: boolean };
-      if (a.apply && !(await isLive(db))) throw new Error('mirror_readonly: banco em modo espelho; nada foi gravado');
       const { apply, ...rest } = a;
       const r = await plan(db, rest as z.infer<S>, new Date(now()).toISOString(), deviceId);
       return runPlan(db, r, apply);

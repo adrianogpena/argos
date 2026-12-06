@@ -30,7 +30,7 @@ export type Notify = (notice: MetroFeedNotice) => Promise<void>;
 
 /**
  * Lê o net.json publicado no site (o mesmo arquivo que a tela Transporte usa) e grava o aviso na tabela `notices`.
- * Grava direto no D1, não pela API: o modo espelho só bloqueia as rotas de escrita (409), e `notices` não é espelhada.
+ * Grava direto no D1, não pela API.
  */
 export const metroFeedJob = (notify: Notify = async () => {}): Job => ({
   name: 'metro-feed',

@@ -27,7 +27,6 @@ const { default: Medidas } = await import('../src/routes/saude/Medidas.svelte');
 const { default: Exames } = await import('../src/routes/saude/Exames.svelte');
 const { default: MemberForm } = await import('../src/routes/saude/MemberForm.svelte');
 const { default: MeasureForm } = await import('../src/routes/saude/MeasureForm.svelte');
-const { session } = await import('../src/lib/session.svelte.js');
 
 const members = health.members as MemberItem[];
 const measures = health.measures as MeasureItem[];
@@ -38,7 +37,6 @@ const rex = members[1] as MemberItem;
 
 beforeEach(() => {
   calls.length = 0;
-  session.mode = 'live';
 });
 
 describe('Saúde › lógica (S-02, S-05, S-07)', () => {

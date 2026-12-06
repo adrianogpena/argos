@@ -40,7 +40,6 @@ describe('request', () => {
     [401, { error: { code: 'auth', message: 'x' } }, 'auth'],
     [403, { error: { code: 'auth', message: 'x' } }, 'auth'],
     [404, { error: { code: 'not_found', message: 'x' } }, 'not_found'],
-    [409, { error: { code: 'mirror_readonly', message: 'x' } }, 'mirror_readonly'],
     [409, { error: { code: 'conflict', message: 'x' } }, 'conflict'],
     [400, { error: { code: 'validation', message: 'x' } }, 'validation'],
     [413, { error: { code: 'limit', message: 'x' } }, 'limit'],
@@ -86,7 +85,6 @@ describe('messageFor', () => {
   it('traduz os tipos para português', () => {
     expect(messageFor(new ApiError('network', 0, 'x'))).toContain('Sem conexão');
     expect(messageFor(new ApiError('rate_limited', 429, 'x', 900))).toContain('15 min');
-    expect(messageFor(new ApiError('mirror_readonly', 409, 'x'))).toContain('somente leitura');
     expect(messageFor(new Error('x'))).toBe('Algo deu errado.');
   });
 });

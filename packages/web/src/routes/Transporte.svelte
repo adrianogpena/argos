@@ -3,7 +3,6 @@ import { Core } from '@argos/core/transport';
 import Sheet from '../components/Sheet.svelte';
 import { type BusLine, type BusSetup, emptySetup, loadSetup, saveSetup } from '../lib/bus-setup.js';
 import { navigate, router } from '../lib/router.svelte.js';
-import { readonly } from '../lib/session.svelte.js';
 import { inkFor } from '../lib/transporte.js';
 import AddLine from './transporte/AddLine.svelte';
 import Config from './transporte/Config.svelte';
@@ -88,7 +87,6 @@ const swatch = (l: BusLine): string => Core.normColor(l.color as string) ?? '#F5
     <button type="button" class="tab" onclick={() => (sheet = 'add')}><span class="sw">+ Adicionar linha</span></button>
     <button type="button" class="tab" aria-label="Configurações" onclick={() => (sheet = 'config')}><span class="sw">⚙ Configurações</span></button>
   </nav>
-  {#if readonly()}<p class="mu">Espelho: as linhas e a Minha paragem ficam só neste aparelho até a virada.</p>{/if}
 
   {#if tab === 'metro'}
     <Metro favorites={setup.metroFav} onfavorites={favorites} />
