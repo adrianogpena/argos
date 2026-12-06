@@ -39,3 +39,15 @@ Baseado no plano §8.4–8.7 e nos tempos medidos no ensaio (`docs/v2-aceite-f10
 - `importar-extrato` (em `.claude/skills/`, v1): passos 8–12 passam a chamar `expenses_import`, `expenses_review`/`expenses_confirm`, `bank_import_lines`, `bank_month_report`, `bank_month_validate`; sai a menção a `~/.argos-vault.env`.
 - Novas skills curtas ou seções: faturas (`receipts_import`; Gmail/Lidl/Continente), cartão (`card_import_statement`), saúde (`health_import_exam`), Via Verde (`tolls_import`).
 - `CLAUDE.md` da raiz: reescrito a partir de `packages/CLAUDE.md`; o do v1 fica na tag `v1-final`. Remover as regras do cofre v1 (token, `tools/*.mjs`, KV 500) e manter a regra número um (dados pessoais fora do git).
+
+## Execução (2026-12-06)
+- 14 dias de parity dispensados pelo dono; parity, sums e fields VERDE (3 dias) e `export-legacy` com 0 diferenças antes da virada.
+- Teste do `export-legacy --apply` numa cópia descartável do v1 (Worker e KV de ensaio, já apagados): restaurou tudo; o KV leva ≈1 min para refletir (esperar antes de conferir o dry-run).
+- Rede UNIR: scan manual, `unir push --apply` (38 registros). Aparelho `cli` pareado em produção (`~/.argos/v2/prod.cli.env`).
+- `READ_ONLY=1` no Worker `vault` (commit na branch `v1`, tag `v1-final`); gravação de teste respondeu 423.
+- Backup final do v1 (pós-congelamento): `~/.argos/v2/backups/v1-final-2026-12-06.json` (+ `.sha256`).
+- Bookmark do Time Travel do D1 `argos` antes do `live`: `0000001f-000000b2-00005139-88d2501e9114bf65ebaa76650a575a26`.
+- `sync`: 0 gravações (o espelho já estava igual). `app_meta.mode = 'live'`; `/api/status` mostra `live`.
+- `link-receipts --apply`: 483 ligados. O lote de 500 deu 500 (limite de consultas do Worker); o CLI passou a usar lotes de 100.
+- Banco `argos-ensaio`, Worker `argos-api-ensaio` e bucket `argos-backup-ensaio` apagados.
+- Falta: parear aparelhos, skills e `CLAUDE.md`, push (`main`, `v1`, tag), limpeza do v1 na `main` e os 30 dias de segurança.
