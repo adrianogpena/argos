@@ -1137,16 +1137,39 @@ details.legend {
 }
 .tl .stop-btn {
   flex: 1;
+  min-width: 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
   min-height: 44px;
   background: none;
   border: 0;
   color: var(--ink);
   font: inherit;
   text-align: left;
+}
+.tl .stop-btn .code {
+  font-size: 13px;
+}
+.tl .eta {
+  flex: none;
+  min-width: 64px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--tab-active);
+  color: var(--amber);
+  font-family: var(--font-num);
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tl .eta small {
+  margin-left: 3px;
+  font-size: 12px;
+  color: var(--ink-2);
 }
 .tl .stop.mine {
   box-shadow: inset 4px 0 0 var(--accent, var(--amber));
@@ -1183,7 +1206,12 @@ details.legend {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
   margin: 12px 4px 4px;
+}
+.sec-title h2 {
+  white-space: nowrap;
 }
 .tabs-lines {
   display: flex;

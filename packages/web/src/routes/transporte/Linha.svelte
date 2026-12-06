@@ -216,7 +216,7 @@ const marker = (i: number): { n: number; b: Located }[] =>
   </section>
 {/if}
 
-<div class="sec-title"><h2 class="lab">{stops.length} paragens</h2> <span class="mu">{shownBuses.length ? 'minutos até o próximo ônibus' : ''}</span></div>
+<div class="sec-title"><h2 class="lab">{stops.length} paragens</h2> <span class="mu">{shownBuses.length ? 'minutos até o próximo ônibus chegar' : ''}</span></div>
 <ol class="tl">
   {#each stops as s, i (s.id)}
     {#each marker(i) as m (m.n)}
@@ -227,9 +227,10 @@ const marker = (i: number): { n: number; b: Located }[] =>
     {/if}
     <li class={`stop${i === mi ? ' mine' : ''}${mi >= 0 && i > mi ? ' beyond' : ''}`}>
       <button type="button" class="stop-btn" aria-expanded={openStop === i} aria-label={`${s.name} ${s.code}${i === mi ? ', minha paragem' : ''}`} onclick={() => (openStop = openStop === i ? null : i)}>
-        <span class="nm">{s.name}{#if i === mi} <span class="pill">MINHA PARAGEM</span>{/if}</span> <span class="mu">{s.code}</span>
+        <span class="nm">{s.name}{#if i === mi} <span class="pill">MINHA PARAGEM</span>{/if}</span>
+        <span class="mu code">{s.code}</span>
       </button>
-      <span class="eta mu">{mi >= 0 && i <= mi && firstEtas[i] !== undefined ? `${firstEtas[i]}′` : ''}</span>
+      {#if mi >= 0 && i <= mi && firstEtas[i] !== undefined}<span class="eta" aria-label={`o próximo ônibus chega em ${firstEtas[i]} minutos`}>{firstEtas[i]}<small>min</small></span>{/if}
       {#if openStop === i}
         <div class="set-row"><button type="button" class="chip" onclick={() => setMine(i)}>{i === mi ? 'Limpar minha paragem' : 'Definir como minha paragem'}</button></div>
       {/if}
