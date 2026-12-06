@@ -108,3 +108,17 @@ test('espelho: início mostra o próximo ônibus (STCP ao vivo e UNIR por horár
   await expect(page.locator('#bus-next')).toContainText('Sem resposta agora.');
   await expect(page.locator('#bus-next')).toContainText('linha 7');
 });
+
+test('celular: a página não ganha rolagem horizontal e a barra de menu cobre a largura da tela', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await pair(page, MIRROR);
+  await page.goto(`${MIRROR}/`);
+  await expect(page.getByRole('img', { name: /Tanque 60%/ })).toBeVisible();
+  const m = await page.evaluate(() => ({
+    iw: window.innerWidth,
+    sw: document.documentElement.scrollWidth,
+    nav: document.querySelector('nav')?.getBoundingClientRect().width ?? 0,
+  }));
+  expect(m.sw).toBeLessThanOrEqual(m.iw);
+  expect(m.nav).toBeGreaterThanOrEqual(m.iw - 20);
+});

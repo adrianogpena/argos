@@ -2,7 +2,8 @@
 let { caption, head, rows }: { caption: string; head: string[]; rows: string[][] } = $props();
 </script>
 
-<table class="sr-only">
+<div class="sr-only">
+<table>
   <caption>{caption}</caption>
   <thead><tr>{#each head as h (h)}<th scope="col">{h}</th>{/each}</tr></thead>
   <tbody>
@@ -11,3 +12,4 @@ let { caption, head, rows }: { caption: string; head: string[]; rows: string[][]
     {/each}
   </tbody>
 </table>
+</div>
