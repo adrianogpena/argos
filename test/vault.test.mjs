@@ -115,4 +115,16 @@ await t('client putMany: envia em lotes e atualiza o cache local', async () => {
   assert.equal((await v.list('ex')).items.length, 450);                                        // veio do cache
   await assert.rejects(() => v.putMany('ex', [{ id: 'z' }]), e => e.kind === 'network');
 });
+await t('READ_ONLY=1: gravações dão 423, leituras e export seguem; sem token continua 401', async () => {
+  const env = mkEnv();
+  await worker.fetch(req('/v1/c/ro/a', { method: 'PUT', body: { v: 1 } }), env);
+  const ro = { ...env, READ_ONLY: '1' };
+  assert.equal((await worker.fetch(req('/v1/c/ro/a', { method: 'PUT', body: { v: 2 } }), ro)).status, 423);
+  assert.equal((await worker.fetch(req('/v1/c/ro', { method: 'POST', body: { items: [{ id: 'b' }] } }), ro)).status, 423);
+  assert.equal((await worker.fetch(req('/v1/c/ro/a', { method: 'DELETE' }), ro)).status, 423);
+  assert.equal((await worker.fetch(req('/v1/c/ro/a', { method: 'PUT', body: {}, token: null }), ro)).status, 401);
+  assert.equal((await (await worker.fetch(req('/v1/c/ro'), ro)).json()).items[0].v, 1);
+  assert.equal((await worker.fetch(req('/v1/export'), ro)).status, 200);
+  assert.equal((await worker.fetch(req('/v1/c/ro/a', { method: 'PUT', body: { v: 3 } }), { ...env, READ_ONLY: '0' })).status, 200);
+});
 console.log(`\n${n} groups passed`);

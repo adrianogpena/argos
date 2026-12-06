@@ -7,6 +7,7 @@
 //   VAULT_TOKEN      secret   `npx wrangler secret put VAULT_TOKEN`
 //   VAULT            KV       namespace binding, see wrangler.toml
 //   ALLOWED_ORIGIN   var      exact origin(s) of the app, comma separated. No default: unset = every browser call is refused.
+//   READ_ONLY        var      "1" freezes the vault: PUT/POST/DELETE answer 423 (reads and export keep working).
 //
 // API (all JSON, all need the token):
 //   GET    /v1/ping                      -> {ok:true}
@@ -78,6 +79,8 @@ export default {
     if (parts[0] !== 'v1') return json({ error: 'not found' }, 404);
 
     if (parts[1] === 'ping' && parts.length === 2 && request.method === 'GET') return json({ ok: true });
+
+    if (String(env.READ_ONLY || '') === '1' && ['PUT', 'POST', 'DELETE'].includes(request.method)) return json({ error: 'vault is read-only' }, 423);
 
     if (parts[1] === 'export' && parts.length === 2 && request.method === 'GET') {
       const out = {};
