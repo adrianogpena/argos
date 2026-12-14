@@ -11,6 +11,7 @@ import { importRoutes } from './import.js';
 import { mcpRoutes } from './mcp.js';
 import { moduleRoutes } from './modules.js';
 import { auditRoutes, observe } from './observe.js';
+import { openBankingRoutes } from './open-banking.js';
 import { reportRoutes } from './reports.js';
 import { systemRoutes } from './system.js';
 import { transportRoutes } from './transport.js';
@@ -46,6 +47,7 @@ export const createApp = (now: Clock = Date.now) => {
   expenseRoutes(app);
   expenseWriteRoutes(app, now);
   bankRoutes(app, now);
+  openBankingRoutes(app, now);
   importRoutes(app, now);
   reportRoutes(app, now);
   moduleRoutes(app);

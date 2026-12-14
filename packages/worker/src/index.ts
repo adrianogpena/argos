@@ -1,5 +1,6 @@
 import { createApp } from '../../api/src/app.js';
 import { backupJob } from './backup.js';
+import { bankSyncJob } from './bank-sync.js';
 import { dieselPriceJob } from './diesel-price.js';
 import { metroFeedJob } from './metro-feed.js';
 import { retentionJob } from './retention.js';
@@ -7,8 +8,8 @@ import { failures, type Job, recordRuns, runJobs, type WorkerEnv } from './sched
 
 const app = createApp();
 
-/** Jobs do Cron diário: aviso do Metro (M2), preço do gasóleo (M4), backup semanal (M5) e retenção da auditoria (M12). */
-export const jobs: Job[] = [metroFeedJob(), dieselPriceJob(), backupJob(), retentionJob()];
+/** Jobs do Cron diário: aviso do Metro (M2), preço do gasóleo (M4), sincronização do banco, backup semanal (M5) e retenção da auditoria (M12). */
+export const jobs: Job[] = [metroFeedJob(), dieselPriceJob(), bankSyncJob(), backupJob(), retentionJob()];
 
 export default {
   fetch: app.fetch,

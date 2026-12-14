@@ -12,7 +12,7 @@ export const newToken = (): string =>
   `ag2_${[...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
 
 const SEEN_EVERY_MS = 3_600_000;
-const OPEN_PATHS = new Set(['/api/ping', '/api/pair/redeem']);
+const OPEN_PATHS = new Set(['/api/ping', '/api/pair/redeem', '/api/bank/callback']);
 
 /** Sem CORS: mesma origem. Um `Origin` diferente do próprio é recusado (defesa contra CSRF mesmo com Bearer). */
 export const sameOrigin: MiddlewareHandler<AppEnv> = async (c, next) => {
