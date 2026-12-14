@@ -105,10 +105,16 @@ export const startConnect = async (
   const list = (await call(env, f, now, '/aspsps', { query: { country: 'PT' } })) as {
     aspsps?: { name: string }[];
   };
-  const want = (o.bank ?? 'activobank').toLowerCase();
+  const norm = (n: string): string => n.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const want = norm(o.bank ?? 'activobank');
   const names = (list.aspsps ?? []).map((a) => a.name);
-  const bank = names.find((n) => n.toLowerCase() === want) ?? names.find((n) => n.toLowerCase().includes(want));
-  if (!bank) throw new BankError('banco não encontrado na lista de Portugal do Enable Banking');
+  const bank = names.find((n) => norm(n) === want) ?? names.find((n) => norm(n).includes(want));
+  if (!bank) {
+    const near = names.filter((n) => norm(n).includes(want.slice(0, 5))).slice(0, 5);
+    throw new BankError(
+      `banco não encontrado na lista de Portugal do Enable Banking${near.length ? ` (parecidos: ${near.join(', ')})` : ''}`,
+    );
+  }
   const state = hex(24);
   const since = o.since ?? (await initialSince(env.DB, now));
   await env.DB.prepare('DELETE FROM bank_auth WHERE expires_at < ?').bind(new Date(now).toISOString()).run();

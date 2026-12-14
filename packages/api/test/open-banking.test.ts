@@ -25,7 +25,8 @@ const fakeBank = (calls: Call[], txs: unknown[]): typeof fetch =>
       ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
     });
     const json = (o: unknown) => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json' } });
-    if (url.includes('/aspsps')) return json({ aspsps: [{ name: 'Banco Exemplo' }, { name: 'ActivoBank' }] });
+    if (url.includes('/aspsps'))
+      return json({ aspsps: [{ name: 'Banco Exemplo' }, { name: 'Activo Bank (Portugal)' }] });
     if (url.endsWith('/auth')) return json({ url: 'https://banco.exemplo/autorizar' });
     if (url.endsWith('/sessions'))
       return json({
@@ -102,7 +103,7 @@ describe('conexão e sincronização', () => {
     const authCall = calls.find((c) => c.url.endsWith('/auth'));
     expect(authCall?.auth).toMatch(/^Bearer /);
     const body = authCall?.body as { aspsp: { name: string }; redirect_url: string; state: string };
-    expect(body.aspsp.name).toBe('ActivoBank');
+    expect(body.aspsp.name).toBe('Activo Bank (Portugal)');
     expect(body.redirect_url).toBe('https://site.exemplo/api/bank/callback');
 
     const done = await completeCallback(env, f, T0, { code: 'c1', state: body.state });
