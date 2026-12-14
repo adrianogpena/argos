@@ -6,6 +6,7 @@ import { messageFor, request } from '../lib/api.js';
 import { currentMonth, type ExpensesReport } from '../lib/gastos.js';
 import { type QueryState, swr } from '../lib/query.js';
 import { navigate, router } from '../lib/router.svelte.js';
+import Banco from './gastos/Banco.svelte';
 import Lancamentos from './gastos/Lancamentos.svelte';
 import Detalhes from './gastos/Detalhes.svelte';
 import Visao from './gastos/Visao.svelte';
@@ -59,3 +60,5 @@ const report = $derived(q.data && q.data.month === month ? q.data : undefined);
 {:else}
   <Visao {report} onmonth={(m) => (month = m)} />
 {/if}
+
+<Banco />

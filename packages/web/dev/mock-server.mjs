@@ -123,6 +123,7 @@ const readBody = (req) =>
   });
 const qrField = (raw, k) => new RegExp(`(?:^|\\*)${k}:([^*]*)`).exec(raw)?.[1] ?? '';
 
+let bankLinks = [];
 const send = (res, status, body, extra = {}) => {
   res.writeHead(status, { 'Content-Type': 'application/json', ...globalHeaders, ...extra });
   res.end(JSON.stringify(body));
@@ -146,6 +147,21 @@ createServer((req, res) => {
       return send(res, 401, { error: { code: 'auth', message: 'unauthorized' } });
     if (url.pathname === '/api/me')
       return send(res, 200, { ok: true, device: { id: 'd1', name: 'Celular de teste', scope: 'admin' } });
+    if (url.pathname === '/api/bank/link')
+      return send(res, 200, { ok: true, configured: true, items: bankLinks });
+    if (url.pathname === '/api/bank/connect' && req.method === 'POST') {
+      bankLinks = [
+        {
+          bank: 'Banco Exemplo',
+          accounts: ['Conta Exemplo'],
+          validUntil: '2027-03-01T00:00:00Z',
+          daysLeft: 10,
+          lastSyncAt: null,
+          lastError: null,
+        },
+      ];
+      return send(res, 200, { ok: true, url: '/gastos/visao' });
+    }
     if (url.pathname === '/api/status')
       return send(res, 200, { ok: true, meta: {} });
     if (url.pathname === '/api/reports/expenses') {
