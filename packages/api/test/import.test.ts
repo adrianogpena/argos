@@ -90,6 +90,45 @@ describe('importação em lote', () => {
     expect(count(h, 'expenses')).toBe(1);
   });
 
+  it('gastos: o do banco absorve o manual do mesmo valor (até 2 dias) e herda suas informações', async () => {
+    const h = harness();
+    h.d.prepare("INSERT INTO categories (name, sort, builtin) VALUES ('Lazer', 1, 1)").run();
+    const ins = h.d.prepare(
+      "INSERT INTO expenses (id, date, amount_cents, category, label, need, note, source, auto, rev, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', 0, 1, 'x', 'x')",
+    );
+    ins.run('m1', '2026-11-02', 2000, 'Lazer', 'cinema', 'flexible', 'com amigos');
+    ins.run('m2', '2026-11-03', 777, 'Lazer', null, '', null);
+    ins.run('m3', '2026-11-10', 3000, 'Lazer', null, '', null);
+    h.d
+      .prepare(
+        "INSERT INTO links (kind, doc_table, doc_id, target_table, target_id, rule, confidence, confirmed, created_at) VALUES ('fiscal_doc', 'fiscal_docs', 'f1', 'expenses', 'm1', 'manual', 1, 1, 'x')",
+      )
+      .run();
+    const { token } = await h.addDevice('mcp');
+    const body = {
+      dryRun: false,
+      entries: [
+        { date: '2026-11-03', amountCents: 2000, desc: 'CINEMA EXEMPLO' },
+        { date: '2026-11-03', amountCents: 3000, desc: 'OUTRA LOJA' },
+      ],
+    };
+    const r = await h.req('/api/import/expenses', { method: 'POST', token, body });
+    expect(((await r.json()) as { counts: Record<string, number> }).counts).toMatchObject({ new: 2, merged: 1 });
+    const bank = h.d
+      .prepare("SELECT category, label, need, note, auto FROM expenses WHERE source = 'bank' AND amount_cents = 2000")
+      .get();
+    expect(bank).toMatchObject({ category: 'Lazer', label: 'cinema', need: 'flexible', auto: 0 });
+    expect((bank as { note: string }).note).toContain('com amigos');
+    const ids = (
+      h.d.prepare("SELECT id FROM expenses WHERE source = 'manual' ORDER BY id").all() as { id: string }[]
+    ).map((x) => x.id);
+    expect(ids).toEqual(['m2', 'm3']);
+    const bankId = (
+      h.d.prepare("SELECT id FROM expenses WHERE source = 'bank' AND amount_cents = 2000").get() as { id: string }
+    ).id;
+    expect(h.d.prepare('SELECT target_id FROM links').get()).toMatchObject({ target_id: bankId });
+  });
+
   it('rejeita lote com mais de 500 itens e tabela fora da lista', async () => {
     const h = harness();
     const { token } = await h.addDevice('cli');

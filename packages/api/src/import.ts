@@ -1,6 +1,6 @@
 import { parseCsv } from '@argos/core/car';
 import { examRecord, resultRecord } from '@argos/core/health';
-import { type BuildEntry, buildRecords, isMonth, type LearnedRule } from '@argos/core/money';
+import { type BuildEntry, buildRecords, type Expense, isMonth, type LearnedRule } from '@argos/core/money';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { requireScope } from './auth.js';
@@ -19,7 +19,7 @@ export type ImportResult = { ok: true; dryRun: boolean; applied: boolean } & Imp
 type Planned = ImportPlan & { stmts: Stmt[]; entity: string };
 
 const p = (db: D1, sql: string, ...v: unknown[]): Stmt => db.prepare(sql).bind(...v);
-export const inChunks = async <T>(db: D1, sqlPrefix: string, ids: string[]): Promise<T[]> => {
+export const inChunks = async <T>(db: D1, sqlPrefix: string, ids: (string | number)[]): Promise<T[]> => {
   const out: T[] = [];
   for (let i = 0; i < ids.length; i += 90) {
     const part = ids.slice(i, i + 90);
@@ -147,6 +147,59 @@ export const expensesSchema = z.object({
     .max(IMPORT_MAX_ITEMS),
 });
 
+const MERGE_DAYS = 2;
+const dayNum = (d: string): number => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
+
+type ManualRow = {
+  id: string;
+  date: string;
+  amount_cents: number;
+  category: string | null;
+  label: string | null;
+  need: string;
+  note: string | null;
+};
+
+/**
+ * O banco manda: um gasto manual com o mesmo valor e data até 2 dias de diferença é o mesmo gasto.
+ * O registro do banco herda categoria, tipo, rótulo e nota do manual (e fica confirmado); o manual sai.
+ * Altera `records` no lugar e devolve os pares (banco, manual) a fundir.
+ */
+const mergeManual = async (db: D1, records: Expense[]): Promise<{ bankId: string; manualId: string }[]> => {
+  if (!records.length) return [];
+  const rows = await inChunks<ManualRow>(
+    db,
+    "SELECT id, date, amount_cents, category, label, need, note FROM expenses WHERE source = 'manual' AND amount_cents IN",
+    [...new Set(records.map((r) => r.amountCents))],
+  );
+  const used = new Set<string>();
+  const out: { bankId: string; manualId: string }[] = [];
+  for (const r of records) {
+    let best: ManualRow | undefined;
+    let bestGap = MERGE_DAYS + 1;
+    for (const m of rows) {
+      if (used.has(m.id) || m.amount_cents !== r.amountCents) continue;
+      const gap = Math.abs(dayNum(m.date) - dayNum(r.date));
+      if (gap < bestGap) {
+        best = m;
+        bestGap = gap;
+      }
+    }
+    if (!best) continue;
+    used.add(best.id);
+    if (best.category) {
+      r.category = best.category;
+      r.auto = false;
+    }
+    if (best.need) r.need = best.need as Expense['need'];
+    if (best.label) r.label = best.label;
+    const extra = (best.note ?? '').trim();
+    if (extra && extra !== r.note) r.note = `${r.note} · ${extra}`.slice(0, 120);
+    out.push({ bankId: r.id, manualId: best.id });
+  }
+  return out;
+};
+
 export const planExpenses = async (
   db: D1,
   a: z.infer<typeof expensesSchema>,
@@ -180,6 +233,7 @@ export const planExpenses = async (
     ).map((r) => r.id),
   );
   const built = buildRecords(entries, have, learned);
+  const merges = await mergeManual(db, built.records);
   const cats = [...new Set(built.records.map((r) => r.category))];
   const stmts: Stmt[] = [
     ...cats.map((c) => ensureCategory(db, c)),
@@ -201,6 +255,18 @@ export const planExpenses = async (
       ),
     ),
   ];
+  for (const m of merges) {
+    stmts.push(
+      p(db, "UPDATE links SET target_id = ? WHERE target_table = 'expenses' AND target_id = ?", m.bankId, m.manualId),
+      p(
+        db,
+        "DELETE FROM expenses WHERE id = ? AND source = 'manual' AND EXISTS (SELECT 1 FROM expenses WHERE id = ?)",
+        m.manualId,
+        m.bankId,
+      ),
+      audit(db, at, deviceId, 'delete', 'expense', m.manualId, null, { mergedInto: m.bankId }),
+    );
+  }
   if (built.records.length)
     stmts.push(audit(db, at, deviceId, 'import', 'expenses', at, null, { added: built.records.length }));
   return {
@@ -209,6 +275,7 @@ export const planExpenses = async (
     counts: {
       received: entries.length,
       new: built.records.length,
+      merged: merges.length,
       duplicates: built.duplicates,
       skipped: built.skipped,
       errors: built.errors.length,
