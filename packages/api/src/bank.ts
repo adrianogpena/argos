@@ -1,4 +1,4 @@
-import { type BankMonth, isMonth, MONTH_STATUS, monthReport } from '@argos/core/money';
+import { type BankMonth, effectiveMonthStatus, isMonth, MONTH_STATUS, monthReport } from '@argos/core/money';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { requireScope } from './auth.js';
@@ -10,7 +10,7 @@ import { audit } from './write.js';
 
 type MonthRow = { month: string; status: string; validated_at: string | null; note: string | null; rev: number };
 
-export const listBankMonths = async (db: D1) => {
+export const listBankMonths = async (db: D1, nowMs: number) => {
   const { results: meta } = await db
     .prepare('SELECT month, status, validated_at, note, rev FROM bank_months')
     .all<MonthRow>();
@@ -23,7 +23,7 @@ export const listBankMonths = async (db: D1) => {
     const r = by.get(m);
     return {
       month: m,
-      status: r?.status ?? 'pendente',
+      status: effectiveMonthStatus(m, r?.status, new Date(nowMs).toISOString().slice(0, 7)),
       validatedAt: r?.validated_at ?? null,
       note: r?.note ?? null,
       rev: r?.rev ?? 0,
@@ -32,7 +32,7 @@ export const listBankMonths = async (db: D1) => {
   });
 };
 
-export const loadBankMonth = async (db: D1, stmt: string) => {
+export const loadBankMonth = async (db: D1, stmt: string, nowMs: number) => {
   const { results: lineRows } = await db
     .prepare(`SELECT ${BANK_COLS} FROM bank_lines WHERE stmt = ? ORDER BY account, seq`)
     .bind(stmt)
@@ -57,7 +57,11 @@ export const loadBankMonth = async (db: D1, stmt: string) => {
   return {
     report: monthReport(stmt, lines, expRows.map(toExpense)),
     state: {
-      status: (meta?.status ?? 'pendente') as BankMonth['status'],
+      status: effectiveMonthStatus(
+        stmt,
+        meta?.status,
+        new Date(nowMs).toISOString().slice(0, 7),
+      ) as BankMonth['status'],
       validatedAt: meta?.validated_at ?? null,
       note: meta?.note ?? null,
       snapshot: meta?.snapshot ? JSON.parse(meta.snapshot) : null,
@@ -78,8 +82,10 @@ export const validateMonth = async (
   month: string,
   o: { note?: string | undefined; undo?: boolean | undefined; rev?: number | undefined },
 ): Promise<ValidateResult> => {
-  const r = await loadBankMonth(db, month);
+  const r = await loadBankMonth(db, month, Date.parse(at));
   if (!r) return { ok: false, code: 'not_found', message: 'month not found' };
+  if (!o.undo && month >= at.slice(0, 7))
+    return { ok: false, code: 'validation', message: 'month is still open; validate after it ends' };
   if (o.rev !== undefined && o.rev !== r.state.rev)
     return { ok: false, code: 'rev', message: 'month changed; reload', current: r.state.rev };
   if (!o.undo && r.report.accounts.some((a) => !a.balanced))
@@ -125,12 +131,12 @@ export const bankRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     return c.json({ ...err(r.code, r.message), ...(r.current === undefined ? {} : { current: r.current }) }, status);
   });
 
-  app.get('/api/bank/months', async (c) => c.json({ ok: true, items: await listBankMonths(c.env.DB) }));
+  app.get('/api/bank/months', async (c) => c.json({ ok: true, items: await listBankMonths(c.env.DB, now()) }));
 
   app.get('/api/bank/months/:m', async (c) => {
     const stmt = c.req.param('m');
     if (!isMonth(stmt)) return c.json(err('validation', 'invalid month'), 400);
-    const r = await loadBankMonth(c.env.DB, stmt);
+    const r = await loadBankMonth(c.env.DB, stmt, now());
     return r ? c.json({ ok: true, ...r }) : c.json(err('not_found', 'month not found'), 404);
   });
 };

@@ -55,7 +55,7 @@ export type BankLine = {
   balanceCents: Cents;
 };
 
-export type BankMonthStatus = 'arquivado' | 'pendente' | 'validado';
+export type BankMonthStatus = 'arquivado' | 'aberto' | 'pendente' | 'validado';
 
 export type BankMonth = {
   id: string;

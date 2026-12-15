@@ -4,7 +4,22 @@ import { bankId, type Cents } from '../base/index.js';
 import { descKey } from './classify.js';
 import type { BankLine, Expense } from './types.js';
 
-export const MONTH_STATUS = { archived: 'arquivado', pending: 'pendente', validated: 'validado' } as const;
+export const MONTH_STATUS = {
+  archived: 'arquivado',
+  open: 'aberto',
+  pending: 'pendente',
+  validated: 'validado',
+} as const;
+
+/** O mês corrente (ou futuro) ainda recebe lançamentos: fica "aberto" até virar o mês; validado vale sempre. */
+export const effectiveMonthStatus = (
+  month: string,
+  stored: string | null | undefined,
+  currentMonth: string,
+): string => {
+  if (stored === MONTH_STATUS.validated) return stored;
+  return month >= currentMonth ? MONTH_STATUS.open : (stored ?? MONTH_STATUS.pending);
+};
 export const isMonth = (s: unknown): boolean => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(s));
 
 export type DebitLink = BankLine & { expenseId: string; inExpenses: boolean };

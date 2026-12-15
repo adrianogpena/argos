@@ -189,10 +189,11 @@ const BASE_TOOLS: Tool[] = [
   }),
   tool({
     name: 'bank_months',
-    description: 'Meses do extrato bancário com estado (pendente/validado/arquivado) e número de linhas.',
+    description:
+      'Meses do extrato bancário com estado (aberto = mês corrente/pendente/validado/arquivado) e número de linhas.',
     schema: z.object({}),
     readOnly: true,
-    run: (_a, { db }) => listBankMonths(db),
+    run: (_a, { db, now }) => listBankMonths(db, now()),
   }),
   tool({
     name: 'bank_month_report',
@@ -200,8 +201,8 @@ const BASE_TOOLS: Tool[] = [
       'Relatório de conferência de um mês do extrato: contas e saldos, saídas que estão ou não em Gastos, entradas agrupadas. Com lines=true inclui cada saída.',
     schema: z.object({ month, lines: z.boolean().default(false) }),
     readOnly: true,
-    run: async (a, { db }) => {
-      const r = await loadBankMonth(db, a.month);
+    run: async (a, { db, now }) => {
+      const r = await loadBankMonth(db, a.month, now());
       if (!r) throw new Error('mês sem linhas no extrato');
       const { debitLines, ...report } = r.report;
       return { report: a.lines ? { ...report, debitLines } : report, state: r.state };
@@ -219,7 +220,7 @@ const BASE_TOOLS: Tool[] = [
     }),
     readOnly: false,
     run: async (a, { db, now, deviceId }) => {
-      const r = await loadBankMonth(db, a.month);
+      const r = await loadBankMonth(db, a.month, now());
       if (!r) throw new Error(`not_found: mês ${a.month} sem linhas`);
       const unbalanced = r.report.accounts.filter((x) => !x.balanced).map((x) => x.account);
       const plan = {
@@ -230,7 +231,7 @@ const BASE_TOOLS: Tool[] = [
         pendingReview: r.report.pendingReview,
       };
       if (!a.apply) return plan;
-          const out = await validateMonth(db, new Date(now()).toISOString(), deviceId, a.month, {
+      const out = await validateMonth(db, new Date(now()).toISOString(), deviceId, a.month, {
         note: a.note,
         undo: a.undo,
       });
@@ -329,7 +330,7 @@ const BASE_TOOLS: Tool[] = [
       );
       const plan = { applied: false, labeled: out.labeled, rules: out.rules.length, errors: out.errors };
       if (!a.apply) return plan;
-          if (out.errors.length) throw new Error(`rótulos com erro, nada foi gravado: ${out.errors.join(' | ')}`);
+      if (out.errors.length) throw new Error(`rótulos com erro, nada foi gravado: ${out.errors.join(' | ')}`);
       if (out.updates.length > MAX_UPDATES)
         throw new Error(`limit: ${out.updates.length} lançamentos; envie em lotes de até ${MAX_UPDATES}`);
       if (out.updates.some((u) => !expenseRecord(u).ok))
@@ -383,7 +384,7 @@ const BASE_TOOLS: Tool[] = [
       };
       if (!a.apply) return plan;
       if (a.confirm !== a.key) throw new Error('confirm: repita a chave em confirm para apagar');
-          if (hit.length > MAX_UPDATES)
+      if (hit.length > MAX_UPDATES)
         throw new Error(`limit: ${hit.length} lançamentos; estreite o intervalo (máx. ${MAX_UPDATES})`);
       const at = new Date(now()).toISOString();
       await db.batch(
@@ -433,7 +434,7 @@ const BASE_TOOLS: Tool[] = [
       };
       const out = { applied: false, existed: !!cur, before: cur ?? null, after: next };
       if (!a.apply) return out;
-          const at = new Date(now()).toISOString();
+      const at = new Date(now()).toISOString();
       await db.batch([
         ...(next.category ? [ensureCategory(db, next.category)] : []),
         upsertRule(db, at, next),

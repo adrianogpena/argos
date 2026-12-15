@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { bankId } from '../../src/base/ids.js';
-import { isMonth, linkDebits, monthReport } from '../../src/money/bank-month.js';
+import { effectiveMonthStatus, isMonth, linkDebits, monthReport } from '../../src/money/bank-month.js';
 import type { BankLine, Expense } from '../../src/money/types.js';
 
 const mk = (
@@ -82,5 +82,15 @@ describe('bank-month', () => {
     expect(r.card).toEqual({ n: 2, totalCents: 1450 });
     expect(r.siteNotInBank.map((x) => x.id)).toEqual(['manual1']);
     expect(r.site).toEqual({ n: 1, totalCents: 2000 });
+  });
+});
+
+describe('effectiveMonthStatus', () => {
+  test('mês corrente fica aberto, mês passado segue o guardado, validado vale sempre', () => {
+    expect(effectiveMonthStatus('2026-12', undefined, '2026-12')).toBe('aberto');
+    expect(effectiveMonthStatus('2026-12', 'pendente', '2026-12')).toBe('aberto');
+    expect(effectiveMonthStatus('2026-12', 'validado', '2026-12')).toBe('validado');
+    expect(effectiveMonthStatus('2026-11', undefined, '2026-12')).toBe('pendente');
+    expect(effectiveMonthStatus('2026-11', 'validado', '2026-12')).toBe('validado');
   });
 });

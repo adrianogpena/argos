@@ -110,7 +110,7 @@ describe('extrato', () => {
     const { token } = await h.addDevice('app');
     const body = await get<{ items: Record<string, unknown>[] }>(h, '/api/bank/months', token);
     expect(body.items).toEqual([
-      { month: '2026-12', status: 'pendente', validatedAt: null, note: null, rev: 0, lines: 3 },
+      { month: '2026-12', status: 'aberto', validatedAt: null, note: null, rev: 0, lines: 3 },
       { month: '2026-11', status: 'validado', validatedAt: '2026-12-01', note: 'ok', rev: 3, lines: 0 },
     ]);
   });
@@ -132,7 +132,7 @@ describe('extrato', () => {
     expect(body.report.site.n).toBe(1);
     expect(body.report.outside).toMatchObject({ n: 1, totalCents: 700 });
     expect(body.report.accounts[0]?.balanced).toBe(true);
-    expect(body.state.status).toBe('pendente');
+    expect(body.state.status).toBe('aberto');
     expect((await h.req('/api/bank/months/2026-10', { token })).status).toBe(404);
     expect((await h.req('/api/bank/months/xx', { token })).status).toBe(400);
   });
