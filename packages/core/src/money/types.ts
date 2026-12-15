@@ -52,10 +52,11 @@ export type BankLine = {
   date: string;
   desc: string;
   amountCents: Cents;
-  balanceCents: Cents;
+  /** Saldo depois da linha; null quando a fonte não informa (sincronização com o banco). */
+  balanceCents: Cents | null;
 };
 
-export type BankMonthStatus = 'arquivado' | 'aberto' | 'pendente' | 'validado';
+export type BankMonthStatus = 'arquivado' | 'aberto' | 'aguardando' | 'pendente' | 'validado';
 
 export type BankMonth = {
   id: string;

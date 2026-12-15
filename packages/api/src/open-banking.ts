@@ -1,9 +1,20 @@
-import { byMonth, type EbTransaction, openLine, shiftDay } from '@argos/core/money';
+import {
+  apiLineKey,
+  apiSeq,
+  byMonth,
+  type EbTransaction,
+  maskBankPayload,
+  OPEN_BANKING_FILE,
+  type OpenLine,
+  openLine,
+  shiftDay,
+} from '@argos/core/money';
 import type { Hono } from 'hono';
 import { requireScope } from './auth.js';
 import type { D1, Env } from './d1.js';
 import { err } from './errors.js';
 import { bankLinesSchema, expensesSchema, planBankLines, planExpenses, runPlan } from './import.js';
+import { applyIncome, planIncome } from './income-rebuild.js';
 import type { AppEnv, Clock } from './types.js';
 
 const API = 'https://api.enablebanking.com';
@@ -87,7 +98,9 @@ export const redirectUrl = (env: Env, requestUrl: string): string => `${siteOf(e
 
 /** Primeiro dia a buscar numa conexão nova: o dia seguinte à última linha de extrato (evita duplicar o que veio do PDF). */
 export const initialSince = async (db: D1, now: number): Promise<string> => {
-  const r = await db.prepare('SELECT max(date) AS d FROM bank_lines').first<{ d: string | null }>();
+  const r = await db
+    .prepare("SELECT max(date) AS d FROM bank_lines WHERE COALESCE(file, '') <> 'open-banking'")
+    .first<{ d: string | null }>();
   return r?.d ? shiftDay(r.d, 1) : shiftDay(new Date(now).toISOString().slice(0, 10), -90);
 };
 
@@ -215,52 +228,143 @@ const fetchAccount = async (env: Env, f: Fetch, now: number, uid: string, from: 
 
 export type SyncCounts = { fetched: number; lines: number; expenses: number };
 
+const sha1 = async (text: string): Promise<string> =>
+  [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text)))]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 20);
+
+/** Nome da conta nas linhas: a conta à ordem é a mesma "SIMPLES" do extrato em PDF; as outras ficam com o rótulo. */
+const lineAccount = (a: Account): string => (a.kind === 'cash' ? 'SIMPLES' : a.label);
+
+/**
+ * Ids antigos (prefixo "b", hash com uid da sessão e saldo) duplicariam as linhas relidas: apaga as linhas da API
+ * dessa época e manda ler de novo desde o último extrato. Os gastos já criados têm ids próprios e não duplicam.
+ */
+const dropLegacyLines = async (db: D1): Promise<boolean> => {
+  const n = await db
+    .prepare("SELECT count(*) AS n FROM bank_lines WHERE file = 'open-banking' AND id LIKE 'b%'")
+    .first<{ n: number }>();
+  if (!n?.n) return false;
+  await db.prepare("DELETE FROM bank_lines WHERE file = 'open-banking' AND id LIKE 'b%'").run();
+  return true;
+};
+
+/** Guarda o que o banco manda sobre a conta (dados uma vez, saldos a cada sincronização). Falha aqui não derruba a sincronização. */
+const snapshotAccount = async (env: Env, f: Fetch, now: number, link: Link, acc: Account): Promise<void> => {
+  const account = lineAccount(acc);
+  const at = new Date(now).toISOString();
+  const save = (kind: 'details' | 'balances', payload: unknown) =>
+    env.DB.prepare(
+      'INSERT INTO bank_api_snapshots (link_id, account, kind, fetched_at, payload) VALUES (?, ?, ?, ?, ?)',
+    )
+      .bind(link.id, account, kind, at, JSON.stringify(maskBankPayload(payload)))
+      .run();
+  try {
+    const have = await env.DB.prepare('SELECT 1 AS x FROM bank_api_snapshots WHERE account = ? AND kind = ? LIMIT 1')
+      .bind(account, 'details')
+      .first();
+    if (!have) await save('details', await call(env, f, now, `/accounts/${acc.uid}/details`));
+    await save('balances', await call(env, f, now, `/accounts/${acc.uid}/balances`));
+  } catch {
+    // saldos e dados da conta são extras; sem eles o mês só fica sem saldo conferido
+  }
+};
+
 /** Grava no mesmo caminho da importação por extrato: `bank_lines` (bruto) e `expenses` (regras, skip, deduplicação). */
 export const syncLink = async (env: Env, f: Fetch, now: number, link: Link): Promise<SyncCounts> => {
   const today = new Date(now).toISOString().slice(0, 10);
-  const from = link.cursor ?? shiftDay(today, -90);
+  const legacy = await dropLegacyLines(env.DB);
+  // nunca antes do último extrato em PDF: o extrato manda no que ele cobre
+  const lastPdf = (
+    await env.DB.prepare("SELECT max(date) AS d FROM bank_lines WHERE COALESCE(file, '') <> 'open-banking'").first<{
+      d: string | null;
+    }>()
+  )?.d;
+  let from = (legacy ? null : link.cursor) ?? shiftDay(today, -90);
+  if (lastPdf && from <= lastPdf) from = shiftDay(lastPdf, 1);
   const accounts = JSON.parse(link.accounts) as Account[];
   const at = new Date(now).toISOString();
   const total: SyncCounts = { fetched: 0, lines: 0, expenses: 0 };
   for (const acc of accounts) {
     const txs = await fetchAccount(env, f, now, acc.uid, from);
-    const lines = txs.flatMap((t) => {
-      const l = openLine(t);
-      return l ? [l] : [];
-    });
     total.fetched += txs.length;
-    for (const [stmt, ls] of byMonth(lines)) {
+    const seen = new Map<string, number>();
+    const perDay = new Map<string, number>();
+    const items: { id: string; date: string; line: OpenLine; tx: EbTransaction; seq: number }[] = [];
+    const rawOnly: EbTransaction[] = []; // pendentes, canceladas e ilegíveis: guardadas só no bruto
+    for (const tx of txs) {
+      const line = openLine(tx, acc.kind);
+      if (!line) {
+        rawOnly.push(tx);
+        continue;
+      }
+      const idx = perDay.get(line.date) ?? 0;
+      perDay.set(line.date, idx + 1);
+      items.push({
+        id: `a${await sha1(apiLineKey(acc.kind, acc.label, line, seen))}`,
+        date: line.date,
+        line,
+        tx,
+        seq: apiSeq(line.date, idx),
+      });
+    }
+    const raw = [
+      ...items.map((i) => ({ id: i.id, tx: i.tx })),
+      ...(await Promise.all(rawOnly.map(async (tx) => ({ id: `x${await sha1(JSON.stringify(tx))}`, tx })))),
+    ];
+    for (let i = 0; i < raw.length; i += CHUNK)
+      await env.DB.batch(
+        raw
+          .slice(i, i + CHUNK)
+          .map((r) =>
+            env.DB.prepare('INSERT OR IGNORE INTO bank_line_raw (line_id, fetched_at, payload) VALUES (?, ?, ?)').bind(
+              r.id,
+              at,
+              JSON.stringify(maskBankPayload(r.tx)),
+            ),
+          ),
+      );
+    for (const [stmt, ls] of byMonth(items)) {
       for (let i = 0; i < ls.length; i += CHUNK) {
         const batch = bankLinesSchema.parse({
           stmt,
-          file: 'open-banking',
-          lines: ls.slice(i, i + CHUNK).map((l, n) => ({
-            account: acc.label,
-            accountNo: acc.uid,
-            date: l.date,
-            ...(l.valueDate ? { valueDate: l.valueDate } : {}),
-            desc: l.desc,
-            amountCents: l.amountCents,
-            seq: i + n,
+          file: OPEN_BANKING_FILE,
+          lines: ls.slice(i, i + CHUNK).map((it) => ({
+            id: it.id,
+            account: lineAccount(acc),
+            accountNo: acc.label,
+            date: it.line.date,
+            ...(it.line.valueDate ? { valueDate: it.line.valueDate } : {}),
+            desc: it.line.desc,
+            amountCents: it.line.amountCents,
+            seq: it.seq,
           })),
         });
         const r = await runPlan(env.DB, await planBankLines(env.DB, batch, at, null), true);
         total.lines += r.counts.new ?? 0;
       }
     }
-    if (acc.kind !== 'cash') continue; // poupança e cartão não viram gasto aqui (o cartão tem o próprio extrato)
-    const debits = lines.filter((l) => l.amountCents < 0);
-    for (let i = 0; i < debits.length; i += CHUNK) {
-      const batch = expensesSchema.parse({
-        entries: debits.slice(i, i + CHUNK).map((l) => ({ date: l.date, amountCents: -l.amountCents, desc: l.desc })),
-      });
-      const r = await runPlan(env.DB, await planExpenses(env.DB, batch, at, null), true);
-      total.expenses += r.counts.new ?? 0;
+    if (acc.kind === 'cash') {
+      // poupança e cartão não viram gasto aqui (o cartão tem o próprio extrato)
+      const debits = items.filter((i) => i.line.amountCents < 0);
+      for (let i = 0; i < debits.length; i += CHUNK) {
+        const batch = expensesSchema.parse({
+          entries: debits
+            .slice(i, i + CHUNK)
+            .map(({ line: l }) => ({ date: l.date, amountCents: -l.amountCents, desc: l.desc })),
+        });
+        const r = await runPlan(env.DB, await planExpenses(env.DB, batch, at, null, 'api'), true);
+        total.expenses += r.counts.new ?? 0;
+      }
     }
+    await snapshotAccount(env, f, now, link, acc);
   }
   await env.DB.prepare('UPDATE bank_links SET cursor = ?, last_sync_at = ?, last_error = NULL WHERE id = ?')
     .bind(shiftDay(today, -OVERLAP_DAYS), at, link.id)
     .run();
+  // entradas (salário, devoluções...) a partir das linhas da conta à ordem; preserva o que o dono marcou
+  await applyIncome(env.DB, at, null, await planIncome(env.DB, []));
   return total;
 };
 

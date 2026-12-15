@@ -46,6 +46,8 @@ export const bankLinesSchema = z.object({
   lines: z
     .array(
       z.object({
+        /** Id próprio (sincronização com o banco); sem ele o id é o hash da linha. */
+        id: z.string().min(1).max(40).optional(),
         account: z.string().min(1).max(60),
         accountNo: z.string().max(60).optional(),
         period: z.string().max(40).optional(),
@@ -75,6 +77,7 @@ export const planBankLines = async (
   const seen = new Map<string, number>();
   const rows = await Promise.all(
     a.lines.map(async (l) => {
+      if (l.id) return { id: l.id, l };
       const base = [
         l.accountNo ?? '',
         l.date,
@@ -165,11 +168,17 @@ type ManualRow = {
  * O registro do banco herda categoria, tipo, rótulo e nota do manual (e fica confirmado); o manual sai.
  * Altera `records` no lugar e devolve os pares (banco, manual) a fundir.
  */
-const mergeManual = async (db: D1, records: Expense[]): Promise<{ bankId: string; manualId: string }[]> => {
+const mergeManual = async (
+  db: D1,
+  records: Expense[],
+  fromApi: boolean,
+): Promise<{ bankId: string; manualId: string }[]> => {
   if (!records.length) return [];
+  // um gasto do extrato também absorve o que a sincronização criou antes (a descrição do PDF costuma diferir da da API)
+  const who = fromApi ? "source = 'manual'" : "(source = 'manual' OR origin = 'api')";
   const rows = await inChunks<ManualRow>(
     db,
-    "SELECT id, date, amount_cents, category, label, need, note FROM expenses WHERE source = 'manual' AND amount_cents IN",
+    `SELECT id, date, amount_cents, category, label, need, note FROM expenses WHERE ${who} AND amount_cents IN`,
     [...new Set(records.map((r) => r.amountCents))],
   );
   const used = new Set<string>();
@@ -205,6 +214,7 @@ export const planExpenses = async (
   a: z.infer<typeof expensesSchema>,
   at: string,
   deviceId: string | null,
+  origin: 'api' | null = null,
 ): Promise<Planned> => {
   const { results: rules } = await db
     .prepare('SELECT key, category, need, tag, skip FROM expense_rules')
@@ -233,14 +243,14 @@ export const planExpenses = async (
     ).map((r) => r.id),
   );
   const built = buildRecords(entries, have, learned);
-  const merges = await mergeManual(db, built.records);
+  const merges = await mergeManual(db, built.records, origin === 'api');
   const cats = [...new Set(built.records.map((r) => r.category))];
   const stmts: Stmt[] = [
     ...cats.map((c) => ensureCategory(db, c)),
     ...built.records.map((e) =>
       p(
         db,
-        "INSERT OR IGNORE INTO expenses (id, date, amount_cents, category, label, need, note, source, auto, motivo, merchant_key, rev, created_at, updated_at) VALUES (?,?,?,?,?,?,?,'bank',?,NULL,?,1,?,?)",
+        "INSERT OR IGNORE INTO expenses (id, date, amount_cents, category, label, need, note, source, auto, motivo, merchant_key, rev, created_at, updated_at, origin) VALUES (?,?,?,?,?,?,?,'bank',?,NULL,?,1,?,?,?)",
         e.id,
         e.date,
         e.amountCents,
@@ -252,6 +262,7 @@ export const planExpenses = async (
         e.key ?? null,
         at,
         at,
+        origin,
       ),
     ),
   ];
@@ -260,7 +271,7 @@ export const planExpenses = async (
       p(db, "UPDATE links SET target_id = ? WHERE target_table = 'expenses' AND target_id = ?", m.bankId, m.manualId),
       p(
         db,
-        "DELETE FROM expenses WHERE id = ? AND source = 'manual' AND EXISTS (SELECT 1 FROM expenses WHERE id = ?)",
+        "DELETE FROM expenses WHERE id = ? AND (source = 'manual' OR origin = 'api') AND EXISTS (SELECT 1 FROM expenses WHERE id = ?)",
         m.manualId,
         m.bankId,
       ),

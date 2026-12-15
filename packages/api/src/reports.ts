@@ -44,7 +44,7 @@ export const reportRoutes = (app: Hono<AppEnv>, now: Clock): void => {
       .all<IncomeRow>();
     const { results: pays } = await db
       .prepare(
-        "SELECT date, description AS desc, amount_cents AS amountCents FROM bank_lines WHERE amount_cents > 0 AND description LIKE '%VENCIMENTO%' ORDER BY date",
+        "SELECT date, description AS desc, amount_cents AS amountCents FROM bank_lines_active WHERE amount_cents > 0 AND description LIKE '%VENCIMENTO%' ORDER BY date",
       )
       .all<{ date: string; desc: string; amountCents: number }>();
     const items = expRows.map(toExpense);

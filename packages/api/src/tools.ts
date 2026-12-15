@@ -190,7 +190,7 @@ const BASE_TOOLS: Tool[] = [
   tool({
     name: 'bank_months',
     description:
-      'Meses do extrato bancário com estado (aberto = mês corrente/pendente/validado/arquivado) e número de linhas.',
+      'Meses do extrato bancário com estado (aberto = mês corrente; aguardando = mês passado só com linhas da sincronização, falta o extrato em PDF; pendente = extrato importado, falta validar; validado; arquivado) e número de linhas.',
     schema: z.object({}),
     readOnly: true,
     run: (_a, { db, now }) => listBankMonths(db, now()),
@@ -198,7 +198,7 @@ const BASE_TOOLS: Tool[] = [
   tool({
     name: 'bank_month_report',
     description:
-      'Relatório de conferência de um mês do extrato: contas e saldos, saídas que estão ou não em Gastos, entradas agrupadas. Com lines=true inclui cada saída.',
+      'Relatório de conferência de um mês do extrato: contas e saldos (saldo null = desconhecido, linhas só da API), conferência API × extrato (recon: o que só um dos lados tem), saldo esperado do mês aberto (balanceCheck), saídas que estão ou não em Gastos, entradas agrupadas. Com lines=true inclui cada saída.',
     schema: z.object({ month, lines: z.boolean().default(false) }),
     readOnly: true,
     run: async (a, { db, now }) => {
@@ -211,7 +211,7 @@ const BASE_TOOLS: Tool[] = [
   tool({
     name: 'bank_month_validate',
     description:
-      'Valida um mês do extrato (guarda o relatório de conferência como snapshot) ou, com undo:true, volta a pendente. Por padrão só simula (apply:false); apply:true grava (só em modo live). Recusa se alguma conta não fecha o saldo.',
+      'Valida um mês do extrato (guarda o relatório de conferência como snapshot) ou, com undo:true, volta a pendente. Por padrão só simula (apply:false); apply:true grava (só em modo live). Recusa se alguma conta não fecha o saldo ou se o mês ainda não tem extrato em PDF.',
     schema: z.object({
       month,
       note: z.string().max(300).optional(),
@@ -222,12 +222,13 @@ const BASE_TOOLS: Tool[] = [
     run: async (a, { db, now, deviceId }) => {
       const r = await loadBankMonth(db, a.month, now());
       if (!r) throw new Error(`not_found: mês ${a.month} sem linhas`);
-      const unbalanced = r.report.accounts.filter((x) => !x.balanced).map((x) => x.account);
+      const unbalanced = r.report.accounts.filter((x) => x.balanced === false).map((x) => x.account);
       const plan = {
         applied: false,
         from: r.state.status,
         to: a.undo ? 'pendente' : 'validado',
         unbalanced,
+        hasStatement: r.report.hasStatement,
         pendingReview: r.report.pendingReview,
       };
       if (!a.apply) return plan;

@@ -94,3 +94,129 @@ describe('effectiveMonthStatus', () => {
     expect(effectiveMonthStatus('2026-11', 'validado', '2026-12')).toBe('validado');
   });
 });
+
+describe('mês com linhas da sincronização', () => {
+  const api = (seq: number, date: string, desc: string, amountCents: number, account = 'SIMPLES'): BankLine => ({
+    account,
+    stmt: '2026-12',
+    file: 'open-banking',
+    seq,
+    date,
+    desc,
+    amountCents,
+    balanceCents: null,
+  });
+  const pdf = (seq: number, date: string, desc: string, amountCents: number, balanceCents: number): BankLine => ({
+    account: 'SIMPLES',
+    stmt: '2026-12',
+    file: 'Ex.pdf',
+    seq,
+    date,
+    desc,
+    amountCents,
+    balanceCents,
+  });
+
+  test('estado: aberto no mês corrente, aguardando extrato depois, validado vale sempre', () => {
+    expect(effectiveMonthStatus('2026-12', undefined, '2026-12', false)).toBe('aberto');
+    expect(effectiveMonthStatus('2026-11', undefined, '2026-12', false)).toBe('aguardando');
+    expect(effectiveMonthStatus('2026-11', undefined, '2026-12', true)).toBe('pendente');
+    expect(effectiveMonthStatus('2026-11', 'validado', '2026-12', false)).toBe('validado');
+  });
+
+  test('saldo desconhecido não vira 0 nem reprova', () => {
+    const r = monthReport(
+      '2026-12',
+      [api(1, '2026-12-01', 'LOJA', -1250), api(2, '2026-12-02', 'SALARIO', 150000)],
+      [],
+    );
+    const a = r.accounts[0];
+    expect(a).toMatchObject({
+      account: 'SIMPLES',
+      source: 'api',
+      openingCents: null,
+      closingCents: null,
+      balanced: null,
+    });
+    expect(a?.creditsCents).toBe(150000);
+    expect(r.hasStatement).toBe(false);
+  });
+
+  test('com saldos do extrato o mês fecha', () => {
+    const r = monthReport(
+      '2026-12',
+      [pdf(1, '2026-12-01', 'LOJA', -1250, 98750), pdf(2, '2026-12-03', 'SALARIO', 150000, 248750)],
+      [],
+    );
+    expect(r.accounts[0]).toMatchObject({
+      source: 'extrato',
+      openingCents: 100000,
+      closingCents: 248750,
+      balanced: true,
+    });
+    expect(r.hasStatement).toBe(true);
+    expect(r.recon).toBeNull();
+  });
+
+  test('onde há extrato, as linhas da API ficam de lado e entram só na conferência', () => {
+    const lines = [
+      api(1, '2026-12-01', 'LOJA', -1250),
+      api(2, '2026-12-02', 'CAFE', -300),
+      api(3, '2026-12-03', 'SALARIO', 150000),
+      pdf(1, '2026-12-01', 'COMPRA LOJA', -1250, 98750),
+      pdf(2, '2026-12-04', 'SALARIO EMPRESA', 150000, 248750),
+    ];
+    const r = monthReport('2026-12', lines, []);
+    expect(r.accounts).toHaveLength(1);
+    expect(r.accounts[0]?.lines).toBe(2);
+    expect(r.recon).toMatchObject({ api: 3, pdf: 2, matched: 2, ok: false });
+    expect(r.recon?.onlyApi).toEqual([{ date: '2026-12-02', amountCents: -300, desc: 'CAFE' }]);
+    expect(r.recon?.onlyPdf).toEqual([]);
+  });
+
+  test('conferência aponta o que só o extrato tem e ignora o que veio antes da API', () => {
+    const lines = [
+      api(1, '2026-12-10', 'LOJA', -1250),
+      pdf(1, '2026-12-02', 'ANTES DA API', -500, 99500),
+      pdf(2, '2026-12-10', 'LOJA', -1250, 98250),
+      pdf(3, '2026-12-11', 'EXTRA NO EXTRATO', -700, 97550),
+    ];
+    const r = monthReport('2026-12', lines, []);
+    expect(r.recon?.onlyPdf).toEqual([{ date: '2026-12-11', amountCents: -700, desc: 'EXTRA NO EXTRATO' }]);
+    expect(r.recon?.matched).toBe(1);
+  });
+
+  test('valor diferente não casa mesmo na mesma data', () => {
+    const r = monthReport(
+      '2026-12',
+      [api(1, '2026-12-01', 'LOJA', -1250), pdf(1, '2026-12-01', 'LOJA', -1260, 98740)],
+      [],
+    );
+    expect(r.recon).toMatchObject({ matched: 0, ok: false });
+    expect(r.recon?.onlyApi).toHaveLength(1);
+    expect(r.recon?.onlyPdf).toHaveLength(1);
+  });
+
+  test('saldo esperado = fechamento do extrato anterior + linhas; compara com o saldo do banco', () => {
+    const lines = [api(1, '2026-12-01', 'LOJA', -1250), api(2, '2026-12-02', 'SALARIO', 150000)];
+    const ok = monthReport('2026-12', lines, [], { prevClosingCents: 100000, liveBalanceCents: 248750 });
+    expect(ok.balanceCheck).toEqual({ openingCents: 100000, expectedCents: 248750, liveCents: 248750, matches: true });
+    const off = monthReport('2026-12', lines, [], { prevClosingCents: 100000, liveBalanceCents: 1 });
+    expect(off.balanceCheck?.matches).toBe(false);
+    expect(monthReport('2026-12', lines, [], { prevClosingCents: 100000 }).balanceCheck?.matches).toBeNull();
+    expect(monthReport('2026-12', lines, [], {}).balanceCheck).toBeNull();
+  });
+
+  test('a ordem das linhas segue seq mesmo com várias sincronizações no mês', () => {
+    const r = monthReport(
+      '2026-12',
+      [
+        api(20_000_000, '2026-12-05', 'C', -1),
+        api(10_000_000, '2026-12-01', 'A', -2),
+        api(10_000_001, '2026-12-01', 'B', -3),
+      ],
+      [],
+    );
+    expect(r.debitLines.map((l) => l.desc)).toEqual(['A', 'B', 'C']);
+  });
+});

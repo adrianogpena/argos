@@ -10,11 +10,12 @@ import {
   linkPayments,
   parseCardText,
 } from '@argos/core/card';
-import { type Expense, type ExpenseRule, incomeRecords, isMonth, MONTH_STATUS } from '@argos/core/money';
+import { type Expense, type ExpenseRule, isMonth, MONTH_STATUS } from '@argos/core/money';
 import { z } from 'zod';
 import type { D1 } from './d1.js';
 import { loadExpenses } from './expenses.js';
 import { inChunks } from './import.js';
+import { applyIncome, planIncome } from './income-rebuild.js';
 import { toStatement } from './modules.js';
 import { BANK_COLS, type BankLineRow, toBankLine } from './rows.js';
 import type { Tool } from './tools.js';
@@ -127,7 +128,7 @@ export const MONEY_TOOLS: Tool[] = [
       const bank = (
         await all<BankLineRow>(
           db,
-          `SELECT ${BANK_COLS} FROM bank_lines WHERE account = 'SIMPLES' AND amount_cents < 0 AND date >= date(?, '-7 days') AND date <= date(?, '+7 days')`,
+          `SELECT ${BANK_COLS} FROM bank_lines_active WHERE account = 'SIMPLES' AND amount_cents < 0 AND date >= date(?, '-7 days') AND date <= date(?, '+7 days')`,
           from,
           to,
         )
@@ -222,7 +223,7 @@ export const MONEY_TOOLS: Tool[] = [
         const bank = (
           await all<BankLineRow>(
             db,
-            `SELECT ${BANK_COLS} FROM bank_lines WHERE account = 'SIMPLES' AND amount_cents < 0 AND date >= date(?, '-7 days') AND date <= date(?, '+7 days')`,
+            `SELECT ${BANK_COLS} FROM bank_lines_active WHERE account = 'SIMPLES' AND amount_cents < 0 AND date >= date(?, '-7 days') AND date <= date(?, '+7 days')`,
             from,
             to,
           )
@@ -392,86 +393,14 @@ export const MONEY_TOOLS: Tool[] = [
     }),
     readOnly: false,
     run: async (a, { db, now, deviceId }) => {
-      const lines = (
-        await all<{ id: string; account: string; date: string; description: string; amount_cents: number }>(
-          db,
-          "SELECT id, account, date, description, amount_cents FROM bank_lines WHERE account = 'SIMPLES' AND amount_cents > 0 ORDER BY date, id",
-        )
-      ).map((l) => ({ id: l.id, account: l.account, date: l.date, desc: l.description, amountCents: l.amount_cents }));
-      const patterns = (
-        await all<{ pattern: string }>(db, "SELECT pattern FROM income_rules WHERE action = 'not_income'")
-      ).map((r) => r.pattern);
-      const old = await all<{
-        id: string;
-        date: string;
-        amount_cents: number;
-        kind: string;
-        merchant_key: string | null;
-        ref: string | null;
-        note: string | null;
-        source: string | null;
-        skip: number;
-      }>(db, 'SELECT id, date, amount_cents, kind, merchant_key, ref, note, source, skip FROM income');
-      const existing = new Map(old.map((o) => [o.id, { skip: o.skip === 1, o }]));
-      const recs = incomeRecords(
-        lines,
-        await skipKeys(db),
-        a.topups,
-        new Map([...existing].map(([k, v]) => [k, { skip: v.skip }])),
-        patterns,
-      );
-      const changed = recs.filter((r) => {
-        const o = existing.get(r.id)?.o;
-        return (
-          !o ||
-          o.date !== r.date ||
-          o.amount_cents !== r.amountCents ||
-          o.kind !== r.kind ||
-          (o.merchant_key ?? '') !== (r.key ?? '') ||
-          (o.ref ?? '') !== (r.ref ?? '') ||
-          (o.note ?? '') !== (r.note ?? '') ||
-          (o.source ?? '') !== (r.source ?? '') ||
-          (o.skip === 1) !== !!r.skip
-        );
-      });
-      const ids = new Set(recs.map((r) => r.id));
-      const plan = {
-        applied: false,
-        generated: recs.length,
-        new: changed.filter((r) => !existing.has(r.id)).length,
-        changed: changed.filter((r) => existing.has(r.id)).length,
-        stale: old.filter((o) => !ids.has(o.id)).length,
-        skipPreserved: recs.filter((r) => r.skip).length,
-      };
-      if (!a.apply || !changed.length) return plan;
-      if (changed.length > MAX_WRITES)
-        throw new Error(`limit: ${changed.length} entradas; máximo ${MAX_WRITES} por chamada (repita para o restante)`);
-      const at = new Date(now()).toISOString();
-      await db.batch([
-        ...changed.map((r) =>
-          db
-            .prepare(
-              `INSERT INTO income (id, date, amount_cents, kind, merchant_key, ref, note, source, skip, raw_id, rev, updated_at) VALUES (?,?,?,?,?,?,?,?,?,NULL,1,?)
-               ON CONFLICT(id) DO UPDATE SET date = excluded.date, amount_cents = excluded.amount_cents, kind = excluded.kind,
-                 merchant_key = excluded.merchant_key, ref = excluded.ref, note = excluded.note, source = excluded.source,
-                 skip = excluded.skip, rev = rev + 1, updated_at = excluded.updated_at`,
-            )
-            .bind(
-              r.id,
-              r.date,
-              r.amountCents,
-              r.kind,
-              r.key ?? null,
-              r.ref ?? null,
-              r.note || null,
-              r.source ?? null,
-              r.skip ? 1 : 0,
-              at,
-            ),
-        ),
-        audit(db, at, deviceId, 'import', 'income', at, null, { new: plan.new, changed: plan.changed }),
-      ]);
-      return { ...plan, applied: true };
+      const plan = await planIncome(db, a.topups);
+      const result = { applied: false, ...plan.counts };
+      const writes = plan.changed.length + plan.replaced.length;
+      if (!a.apply || !writes) return result;
+      if (writes > MAX_WRITES)
+        throw new Error(`limit: ${writes} entradas; máximo ${MAX_WRITES} por chamada (repita para o restante)`);
+      await applyIncome(db, new Date(now()).toISOString(), deviceId, plan);
+      return { ...result, applied: true };
     },
   }),
 ];

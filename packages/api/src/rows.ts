@@ -98,5 +98,5 @@ export const toBankLine = (r: BankLineRow): BankLine => ({
   date: r.date,
   desc: r.description,
   amountCents: r.amount_cents,
-  balanceCents: r.balance_cents ?? 0,
+  balanceCents: r.balance_cents ?? null,
 });
