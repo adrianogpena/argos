@@ -158,8 +158,19 @@ export const completeCallback = async (
   const auth = await env.DB.prepare('SELECT bank, since, expires_at FROM bank_auth WHERE state = ?')
     .bind(q.state)
     .first<{ bank: string; since: string | null; expires_at: string }>();
-  await env.DB.prepare('DELETE FROM bank_auth WHERE state = ?').bind(q.state).run();
-  if (!auth || Date.parse(auth.expires_at) < now) return { ok: false, reason: 'autorização expirada; comece de novo' };
+  if (!auth) {
+    const recent = await env.DB.prepare(
+      'SELECT accounts FROM bank_links WHERE revoked_at IS NULL AND created_at >= ? ORDER BY created_at DESC LIMIT 1',
+    )
+      .bind(new Date(now - AUTH_TTL_MS).toISOString())
+      .first<{ accounts: string }>();
+    if (recent) return { ok: true, accounts: (JSON.parse(recent.accounts) as unknown[]).length };
+    return { ok: false, reason: 'autorização expirada; comece de novo' };
+  }
+  if (Date.parse(auth.expires_at) < now) {
+    await env.DB.prepare('DELETE FROM bank_auth WHERE state = ?').bind(q.state).run();
+    return { ok: false, reason: 'autorização expirada; comece de novo' };
+  }
   const s = (await call(env, f, now, '/sessions', { method: 'POST', body: { code: q.code } })) as {
     session_id?: string;
     accounts?: (RawAccount | string)[];
@@ -179,6 +190,7 @@ export const completeCallback = async (
     env.DB.prepare(
       'INSERT INTO bank_links (id, session_id, bank, accounts, valid_until, cursor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     ).bind(crypto.randomUUID(), s.session_id, auth.bank, JSON.stringify(accounts), until, auth.since, at),
+    env.DB.prepare('DELETE FROM bank_auth WHERE state = ?').bind(q.state),
   ]);
   return { ok: true, accounts: accounts.length };
 };

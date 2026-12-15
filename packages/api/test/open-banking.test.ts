@@ -111,8 +111,11 @@ describe('conexão e sincronização', () => {
     const stored = h.d.prepare('SELECT accounts FROM bank_links').get() as { accounts: string };
     expect(stored.accounts).not.toContain('PT50');
     expect(stored.accounts).toContain('••1234');
-    // o state é de uso único
-    expect(await completeCallback(env, f, T0, { code: 'c1', state: body.state })).toMatchObject({ ok: false });
+    expect(await completeCallback(env, f, T0, { code: 'c1', state: body.state })).toEqual({ ok: true, accounts: 2 });
+    expect(count(h, 'bank_links')).toBe(1);
+    expect(await completeCallback(env, f, T0 + 3_600_000, { code: 'c1', state: body.state })).toMatchObject({
+      ok: false,
+    });
 
     const note = await syncAll(env, f, T0 + 86_400_000);
     expect(note).toBe('3 linhas, 2 gastos');
