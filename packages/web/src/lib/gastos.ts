@@ -36,6 +36,38 @@ export interface MonthBalance {
   kinds: { kind: string; amountCents: number }[];
 }
 
+export interface OpenMonthReport {
+  month: string;
+  day: number;
+  dim: number;
+  daysLeft: number;
+  budget: {
+    incomeCents: number;
+    spentCents: number;
+    fixedPendingCents: number;
+    remainingCents: number;
+    perDayCents: number;
+  } | null;
+  fixed: {
+    paid: { key: string; name: string; date: string; amountCents: number }[];
+    pending: { key: string; name: string; date: string; amountCents: number }[];
+    paidCents: number;
+    pendingCents: number;
+  };
+  variable: { soFarCents: number; typicalSameDayCents: number; diffCents: number };
+  curve: { current: number[]; previous: number[]; average: number[]; projectedCents: number };
+  top: { date: string; name: string; category: string; amountCents: number }[];
+  perDay: { currentCents: number; previousCents: number; daysWithoutSpend: number };
+  card: {
+    purchasesCents: number | null;
+    due: { dueCents: number; date: string | null; paidCents: number } | null;
+  };
+  sync: {
+    lastSyncAt: string | null;
+    balance: { matches: boolean | null; diffCents: number | null } | null;
+  } | null;
+}
+
 export interface ExpensesReport {
   ok: true;
   month: string;
@@ -63,6 +95,7 @@ export interface ExpensesReport {
     prevSameDayCents: number;
     prevTotalCents: number;
   } | null;
+  openMonth?: OpenMonthReport | null;
   balance: {
     rows: MonthBalance[];
     summary: { earnedCents: number; spentCents: number; balanceCents: number; saved: number; over: number };

@@ -476,5 +476,157 @@
       "saved": 12,
       "over": 0
     }
+  },
+  "openMonth": {
+    "month": "2026-12",
+    "day": 10,
+    "dim": 31,
+    "daysLeft": 22,
+    "budget": {
+      "incomeCents": 150000,
+      "spentCents": 12500,
+      "fixedPendingCents": 42000,
+      "remainingCents": 95500,
+      "perDayCents": 4341
+    },
+    "fixed": {
+      "paid": [
+        {
+          "key": "internet",
+          "name": "Internet Exemplo",
+          "date": "2026-12-03",
+          "amountCents": 4000
+        }
+      ],
+      "pending": [
+        {
+          "key": "aluguel",
+          "name": "Aluguel Exemplo",
+          "date": "2026-12-12",
+          "amountCents": 42000
+        }
+      ],
+      "paidCents": 4000,
+      "pendingCents": 42000
+    },
+    "variable": {
+      "soFarCents": 8500,
+      "typicalSameDayCents": 6000,
+      "diffCents": 2500
+    },
+    "curve": {
+      "current": [
+        0,
+        0,
+        1500,
+        1500,
+        4200,
+        4200,
+        4200,
+        9000,
+        9000,
+        12500
+      ],
+      "previous": [
+        16600,
+        33300,
+        50000,
+        66600,
+        83300,
+        100000,
+        116600,
+        133300,
+        150000,
+        166600,
+        183300,
+        200000,
+        216600,
+        233300,
+        250000,
+        266600,
+        283300,
+        300000,
+        316600,
+        333300,
+        350000,
+        366600,
+        383300,
+        400000,
+        416600,
+        433300,
+        450000,
+        466600,
+        483300,
+        500000
+      ],
+      "average": [
+        17700,
+        35400,
+        53200,
+        70900,
+        88700,
+        106400,
+        124100,
+        141900,
+        159600,
+        177400,
+        195100,
+        212900,
+        230600,
+        248300,
+        266100,
+        283800,
+        301600,
+        319300,
+        337000,
+        354800,
+        372500,
+        390300,
+        408000,
+        425800,
+        443500,
+        461200,
+        479000,
+        496700,
+        514500,
+        532200,
+        550000
+      ],
+      "projectedCents": 61000
+    },
+    "top": [
+      {
+        "date": "2026-12-08",
+        "name": "Loja Exemplo",
+        "category": "Lazer",
+        "amountCents": 4800
+      },
+      {
+        "date": "2026-12-05",
+        "name": "Praça Exemplo",
+        "category": "Mercado",
+        "amountCents": 2700
+      }
+    ],
+    "perDay": {
+      "currentCents": 1250,
+      "previousCents": 1100,
+      "daysWithoutSpend": 4
+    },
+    "card": {
+      "purchasesCents": 6300,
+      "due": {
+        "dueCents": 9000,
+        "date": "2026-12-15",
+        "paidCents": 0
+      }
+    },
+    "sync": {
+      "lastSyncAt": "2026-12-10T06:30:00.000Z",
+      "balance": {
+        "matches": true,
+        "diffCents": 0
+      }
+    }
   }
 }

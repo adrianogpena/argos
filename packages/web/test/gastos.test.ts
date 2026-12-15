@@ -23,6 +23,24 @@ describe('Gastos › Visão geral', () => {
     expect(text).toContain('Contra a sua média');
   });
 
+  it('mês aberto mostra orçamento restante, fixos, cartão e frescor', () => {
+    const { container } = render(Visao, { report: base, onmonth: () => {} });
+    const text = container.textContent ?? '';
+    expect(text).toContain('Ainda dá para gastar');
+    expect(text).toContain('Variável contra o típico');
+    expect(text).toContain('Fixos do mês');
+    expect(text).toContain('Maiores gastos do mês');
+    expect(text).toContain('Cartão de crédito');
+    expect(text).toContain('Banco sincronizado');
+    expect(container.querySelector('[aria-label="Gasto acumulado do mês"]')).not.toBeNull();
+  });
+
+  it('mês fechado não mostra o resumo do mês aberto', () => {
+    const closed: ExpensesReport = { ...base, openMonth: null };
+    const { container } = render(Visao, { report: closed, onmonth: () => {} });
+    expect(container.textContent).not.toContain('Ainda dá para gastar');
+  });
+
   it('mês sem gasto e com previsão mostra só a previsão', () => {
     const { container } = render(Visao, { report: fixture, onmonth: () => {} });
     const text = container.textContent ?? '';

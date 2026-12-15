@@ -27,7 +27,7 @@ type Item = Pick<Expense, 'date' | 'amountCents' | 'category'> &
   Partial<Pick<Expense, 'key' | 'label' | 'note' | 'need'>>;
 
 /** Chave de agrupamento do comerciante; sem chave (lançamento manual) usa categoria + rótulo. */
-const mkey = (x: Item): string => x.key || (x.label ? `m:${x.category}|${x.label}` : '');
+export const mkey = (x: Item): string => x.key || (x.label ? `m:${x.category}|${x.label}` : '');
 
 // ───────────────────────── Salário ─────────────────────────
 

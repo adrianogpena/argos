@@ -152,6 +152,7 @@ describe('relatório de gastos', () => {
       balance: { rows: { month: string; earnedCents: number; spentCents: number }[] };
       forecast: unknown;
       pace: { spentCents: number } | null;
+      openMonth: { month: string; budget: unknown; curve: { current: number[] }; top: unknown[] } | null;
     }>(h, '/api/reports/expenses', token);
     expect(r.month).toBe('2026-12');
     expect(r.monthly).toHaveLength(12);
@@ -160,6 +161,9 @@ describe('relatório de gastos', () => {
     expect(r.balance.rows.at(-1)).toMatchObject({ month: '2026-12', earnedCents: 150000, spentCents: 4500 });
     expect(r.forecast).toBeNull();
     expect(r.pace?.spentCents).toBe(4500);
+    expect(r.openMonth?.month).toBe('2026-12');
+    expect(r.openMonth?.curve.current.at(-1)).toBe(4500);
+    expect(r.openMonth?.top).toHaveLength(2);
   });
 
   it('recusa mês inválido', async () => {

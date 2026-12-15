@@ -366,6 +366,38 @@ button.btn {
   fill: transparent;
 }
 
+/* gráfico acumulado do mês (CumulativeChart): .lc-line = este mês; .cc-prev/.cc-avg = referências cinza; .cc-proj = previsão tracejada */
+.cc-prev,
+.cc-avg,
+.cc-proj {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.cc-prev {
+  stroke: var(--ink-2);
+}
+.cc-avg {
+  stroke: var(--track);
+  stroke-width: 3;
+}
+.cc-proj {
+  stroke: var(--amber-fill);
+  stroke-dasharray: 6 5;
+}
+.leg-line {
+  color: var(--ink-2);
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+.leg-line .k-cur {
+  color: var(--cyan);
+}
+.leg-line .k-proj {
+  color: var(--amber);
+}
+
 /* ---------- menu ----------
    <nav class="nav" data-nav aria-label="Principal"></nav> (initNav() em lib/nav.js preenche).
    Desktop: abas no topo (altura reservada, sem salto). Celular (<=700px): barra fixa embaixo. */

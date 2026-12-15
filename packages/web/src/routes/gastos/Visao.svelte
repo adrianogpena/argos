@@ -3,6 +3,7 @@ import BarChart from '../../components/BarChart.svelte';
 import Tiles from '../../components/Tiles.svelte';
 import { dayBR, eur, eur0, monthName, pct, sgn } from '../../lib/format.js';
 import { type ExpensesReport, INCOME_KIND_LABEL } from '../../lib/gastos.js';
+import MesAberto from './MesAberto.svelte';
 
 let { report, onmonth }: { report: ExpensesReport; onmonth: (month: string) => void } = $props();
 
@@ -65,6 +66,8 @@ const needNote = $derived(
     <p class="hint">Salário e 13º/14º (junho e novembro) pelo histórico do extrato; fixos = comerciantes de valor estável em 4 dos últimos 6 meses.</p>
   </section>
 {:else}
+  <div class="stack">
+  <MesAberto {report} />
   <section class="stack">
     <Tiles items={[
       { k: `Gasto em ${monthName(report.month)}`, v: eur(total) },
@@ -165,4 +168,5 @@ const needNote = $derived(
       <p class="hint">Mês em andamento: a média considera só até o mesmo dia dos meses anteriores.</p>
     </div>
   </section>
+  </div>
 {/if}

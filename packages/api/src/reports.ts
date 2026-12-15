@@ -21,6 +21,7 @@ import {
 import type { Hono } from 'hono';
 import { err } from './errors.js';
 import { all, FUEL_SQL, SERVICE_SQL, STATUS_SQL, toFuel, toService, toStatus } from './modules.js';
+import { loadOpenMonth } from './open-month.js';
 import { monthParam } from './page.js';
 import { EXPENSE_COLS, type ExpenseRow, INCOME_COLS, type IncomeRow, toExpense, toIncome } from './rows.js';
 import type { AppEnv, Clock } from './types.js';
@@ -69,6 +70,7 @@ export const reportRoutes = (app: Hono<AppEnv>, now: Clock): void => {
       labels: byLabel(items, month),
       forecast: plan ? forecast(items, plan, month, at, { future: month > nowKey(at) }) : null,
       pace: projection(items, at),
+      openMonth: month === nowKey(at) ? await loadOpenMonth(db, items, plan, at) : null,
       balance: { rows: balance, summary: balanceSummary(balance) },
     });
   });

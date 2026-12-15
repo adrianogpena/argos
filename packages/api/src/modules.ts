@@ -34,7 +34,7 @@ const num = (v: string | undefined, def: number): number | null => {
 
 /* ---------- Cartão ---------- */
 
-type StmtRow = {
+export type StmtRow = {
   stmt: string;
   n: number | null;
   period_from: string | null;
@@ -64,7 +64,7 @@ type StmtRow = {
   note: string | null;
 };
 
-const STMT_COLS =
+export const STMT_COLS =
   'stmt, n, period_from, period_to, prev_issue, issue, pay_date, option_pct_bp, tan_bp, limit_cents, total_due_cents, min_due_cents, prev_balance_cents, credits_cents, debits_cents, balance_cents, paid, paid_fractioned, debt_detail, next, plans, n_lines, check_result, status, validated_at, file, note';
 
 export const toStatement = (r: StmtRow) => ({
@@ -97,7 +97,7 @@ export const toStatement = (r: StmtRow) => ({
   note: r.note,
 });
 
-const forecastInput = (r: StmtRow): ForecastStatement => ({
+export const forecastInput = (r: StmtRow): ForecastStatement => ({
   stmt: r.stmt,
   balanceCents: r.balance_cents ?? 0,
   ...(r.prev_balance_cents != null ? { prevBalanceCents: r.prev_balance_cents } : {}),

@@ -22,3 +22,12 @@ Open Banking (PSD2) pelo Enable Banking, em modo restrito (grátis, só as conta
 - **Saldos:** a API só dá o saldo de hoje (`CLBD`). No mês aberto, `balanceCheck` = fechamento do extrato do mês anterior + linhas da API, comparado com o saldo atual do banco; sem extrato do mês anterior fica desconhecido. TAN, mínimo a pagar, parcelas e limite do cartão continuam só no extrato em PDF (a API não tem esses campos).
 - **Tudo o que a API manda fica guardado:** `bank_line_raw` (a transação inteira, uma por linha, também as pendentes e canceladas) e `bank_api_snapshots` (dados da conta uma vez; saldos a cada sincronização). IBAN sempre mascarado (••últimos 4).
 - O IBAN completo não é guardado, só os 4 últimos dígitos no rótulo da conta.
+
+## Resumo do mês aberto
+
+`openMonth` (`packages/core/src/money/open-month.ts`) vai no `/api/reports/expenses` como `openMonth` (só no mês corrente; `null` nos outros) e a tela `routes/gastos/MesAberto.svelte` o mostra acima da visão geral. Cartão, sincronização e saldo vêm de `packages/api/src/open-month.ts`; se essa parte falhar, o resto continua.
+
+- **Quanto ainda posso gastar:** receita do mês (o salário que paga o mês, ou o recebido se maior) − gasto até agora − fixos que faltam; dividido pelos dias que restam (hoje incluído). Sem salário detectado não há orçamento.
+- **Variável contra o típico:** variável = tudo fora de `recurring`; típico = média de 3 meses até o mesmo dia.
+- **Curva acumulada** (`CumulativeChart`): mês atual, mês anterior, média de 3 meses e previsão de fechamento (`projection`).
+- **Cartão:** parcela do mês vem da simulação do último extrato; "já saiu da conta" = saídas `CARTAO…CREDITO` do mês; compras só da API = linhas da API na conta do cartão menos o que já está em Gastos (aproximado, não entra nos totais).
