@@ -332,7 +332,7 @@ describe('mês aguardando o extrato e conferência', () => {
     expect(v).toMatchObject({ ok: false, code: 'validation' });
   });
 
-  it('extrato do mês: confirma, valida e a conferência mostra o que não bate', async () => {
+  it('extrato do mês: a conferência mostra o que não bate e a validação é recusada', async () => {
     const { h, env } = await setup();
     const d1 = '2026-11-10';
     const bank = newBank({
@@ -353,7 +353,7 @@ describe('mês aguardando o extrato e conferência', () => {
     expect(r?.report.recon?.onlyApi).toHaveLength(1);
     expect(r?.report.recon?.onlyPdf).toHaveLength(1);
     const v = await validateMonth(env.DB, new Date(T(1)).toISOString(), null, '2026-11', {});
-    expect(v.ok).toBe(true);
+    expect(v).toMatchObject({ ok: false, code: 'validation' });
   });
 
   it('o extrato absorve o gasto e a entrada criados pela API, sem duplicar', async () => {

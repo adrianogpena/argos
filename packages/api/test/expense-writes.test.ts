@@ -185,4 +185,22 @@ describe('confirmar, aplicar regra, renda e validar mês', () => {
     ins.run('b2', -500, 1, 2);
     expect((await h.req('/api/bank/months/2026-11/validate', { method: 'POST', token, body: {} })).status).toBe(400);
   });
+
+  it('validar mês: recusa pagamento do cartão diferente do extrato do cartão', async () => {
+    const h = harness();
+    h.d
+      .prepare(
+        "INSERT INTO bank_lines (id, account, date, description, amount_cents, balance_cents, seq, stmt, imported_at) VALUES ('p1', 'SIMPLES', '2026-11-05', 'PAGAMENTO CARTAO DE CREDITO', -1000, 9000, 1, '2026-11', 'x')",
+      )
+      .run();
+    h.d
+      .prepare(
+        "INSERT INTO card_statements (stmt, pay_date, total_due_cents, prev_balance_cents, balance_cents, n_lines, updated_at) VALUES ('2026-10', '2026-11-05', 2000, 0, 2000, 1, 'x')",
+      )
+      .run();
+    const { token } = await h.addDevice('app');
+    const r = await h.req('/api/bank/months/2026-11/validate', { method: 'POST', token, body: {} });
+    expect(r.status).toBe(400);
+    expect(h.d.prepare('SELECT COUNT(*) AS n FROM bank_months WHERE status = ?').get('validado')).toEqual({ n: 0 });
+  });
 });
