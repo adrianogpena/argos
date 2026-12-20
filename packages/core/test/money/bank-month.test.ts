@@ -207,6 +207,31 @@ describe('mês com linhas da sincronização', () => {
     expect(monthReport('2026-12', lines, [], {}).balanceCheck).toBeNull();
   });
 
+  test('pagamento do cartão: confere valor e data com o extrato do cartão e com o crédito da API', () => {
+    const card = (seq: number, date: string, amountCents: number): BankLine => ({
+      ...api(seq, date, 'PAGAMENTO CARTAO DE CREDITO', amountCents),
+      account: 'Banco Exemplo 1',
+    });
+    const lines = [api(1, '2026-12-14', 'VIS PAGAMENTO CARTAO DE CREDITO', -61130), card(2, '2026-12-14', 61130)];
+    const stmts = [{ stmt: '2026-11', payDate: '2026-12-11', totalDueCents: 61130 }];
+    expect(monthReport('2026-12', lines, [], { cardStatements: stmts }).cardPayments).toEqual([
+      {
+        date: '2026-12-14',
+        amountCents: 61130,
+        status: 'ok',
+        statement: { stmt: '2026-11', totalDueCents: 61130, payDate: '2026-12-11' },
+        cardApi: true,
+      },
+    ]);
+    const other = [{ stmt: '2026-11', payDate: '2026-12-11', totalDueCents: 60000 }];
+    expect(monthReport('2026-12', lines, [], { cardStatements: other }).cardPayments[0]?.status).toBe('diverge');
+    expect(monthReport('2026-12', lines, []).cardPayments[0]?.status).toBe('semExtrato');
+    const noCredit = monthReport('2026-12', [lines[0] as BankLine], [], { cardStatements: stmts }).cardPayments[0];
+    expect(noCredit?.cardApi).toBeNull();
+    const wrong = [lines[0] as BankLine, card(2, '2026-12-14', 50000)];
+    expect(monthReport('2026-12', wrong, [], { cardStatements: stmts }).cardPayments[0]?.cardApi).toBe(false);
+  });
+
   test('a ordem das linhas segue seq mesmo com várias sincronizações no mês', () => {
     const r = monthReport(
       '2026-12',

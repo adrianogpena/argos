@@ -198,7 +198,7 @@ const BASE_TOOLS: Tool[] = [
   tool({
     name: 'bank_month_report',
     description:
-      'Relatório de conferência de um mês do extrato: contas e saldos (saldo null = desconhecido, linhas só da API), conferência API × extrato (recon: o que só um dos lados tem), saldo esperado do mês aberto (balanceCheck), saídas que estão ou não em Gastos, entradas agrupadas. Com lines=true inclui cada saída.',
+      'Relatório de conferência de um mês do extrato: contas e saldos (saldo null = desconhecido, linhas só da API), conferência API × extrato (recon: o que só um dos lados tem), saldo esperado do mês aberto (balanceCheck), pagamento do cartão conferido com o extrato do cartão e a API (cardPayments), saídas que estão ou não em Gastos, entradas agrupadas. Com lines=true inclui cada saída.',
     schema: z.object({ month, lines: z.boolean().default(false) }),
     readOnly: true,
     run: async (a, { db, now }) => {

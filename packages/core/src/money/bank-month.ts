@@ -115,7 +115,48 @@ export function reconcileApi(api: BankLine[], pdf: BankLine[]) {
 
 const dayNum = (d: string): number => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
 
+export type CardStatementRef = { stmt: string; payDate: string | null; totalDueCents: Cents };
+
+const PAYMENT_RE = /PAGAMENTO CARTAO DE CREDITO/i;
+const PAY_GAP_DAYS = 7;
+const CARD_CREDIT_GAP_DAYS = 3;
+
+/**
+ * Confere cada pagamento do cartão debitado na conta à ordem com o extrato do cartão (valor igual e data de pagamento
+ * até 7 dias de diferença) e com o crédito que a API mostra na conta do cartão. `diverge` = há extrato na data, mas com
+ * outro valor; `semExtrato` = nenhum extrato do cartão perto da data (ainda não importado). `cardApi` é null quando o
+ * mês não tem nenhuma linha de cartão da API.
+ */
+export function cardPaymentCheck(active: BankLine[], all: BankLine[], statements: CardStatementRef[]) {
+  const credits = all.filter((l) => l.account !== 'SIMPLES' && l.amountCents > 0 && PAYMENT_RE.test(l.desc));
+  const hasCardApi = all.some((l) => l.account !== 'SIMPLES' && l.file === OPEN_BANKING_FILE);
+  return active
+    .filter((l) => l.account === 'SIMPLES' && l.amountCents < 0 && PAYMENT_RE.test(l.desc))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.seq - b.seq)
+    .map((l) => {
+      const amountCents = -l.amountCents;
+      const near = statements.filter((s) => s.payDate && Math.abs(dayNum(s.payDate) - dayNum(l.date)) <= PAY_GAP_DAYS);
+      const hit = near.find((s) => s.totalDueCents === amountCents);
+      const shown = hit ?? near[0] ?? null;
+      const status = hit ? ('ok' as const) : shown ? ('diverge' as const) : ('semExtrato' as const);
+      const cardApi = hasCardApi
+        ? credits.some(
+            (c) => c.amountCents === amountCents && Math.abs(dayNum(c.date) - dayNum(l.date)) <= CARD_CREDIT_GAP_DAYS,
+          )
+        : null;
+      return {
+        date: l.date,
+        amountCents,
+        status,
+        statement: shown ? { stmt: shown.stmt, totalDueCents: shown.totalDueCents, payDate: shown.payDate } : null,
+        cardApi,
+      };
+    });
+}
+
 export type MonthContext = {
+  /** Extratos do cartão com data de pagamento perto do mês, para conferir o pagamento. */
+  cardStatements?: CardStatementRef[];
   /** Saldo final do mês anterior segundo o extrato; null se o mês anterior ainda não tem extrato. */
   prevClosingCents?: Cents | null;
   /** Saldo atual da conta à ordem segundo o banco (`CLBD`); só faz sentido no mês corrente. */
@@ -186,6 +227,11 @@ export function monthReport(stmt: string, lines: BankLine[], expenses: Expense[]
     hasStatement: accounts.some((a) => a.source === 'extrato'),
     balanceCheck,
     recon,
+    cardPayments: cardPaymentCheck(
+      mine,
+      lines.filter((l) => l.stmt === stmt),
+      ctx.cardStatements ?? [],
+    ),
     bankDebitsCents: siteTotal + outTotal,
     site: { n: inSite.length, totalCents: siteTotal },
     outside: { n: outSite.length, totalCents: outTotal },

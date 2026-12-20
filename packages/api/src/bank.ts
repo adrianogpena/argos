@@ -6,6 +6,7 @@ import {
   MONTH_STATUS,
   monthReport,
   pickBalanceCents,
+  shiftDay,
 } from '@argos/core/money';
 import type { Hono } from 'hono';
 import { z } from 'zod';
@@ -85,7 +86,14 @@ export const loadBankMonth = async (db: D1, stmt: string, nowMs: number) => {
           )
           .first<{ payload: string }>()
       : null;
+  const { results: cardRows } = await db
+    .prepare(
+      'SELECT stmt, pay_date, total_due_cents FROM card_statements WHERE pay_date >= ? AND pay_date <= ? AND total_due_cents IS NOT NULL',
+    )
+    .bind(shiftDay(dates[0] as string, -7), shiftDay(dates[dates.length - 1] as string, 7))
+    .all<{ stmt: string; pay_date: string | null; total_due_cents: number }>();
   const report = monthReport(stmt, lines, expRows.map(toExpense), {
+    cardStatements: cardRows.map((r) => ({ stmt: r.stmt, payDate: r.pay_date, totalDueCents: r.total_due_cents })),
     prevClosingCents: prev?.balance_cents ?? null,
     liveBalanceCents: snap ? pickBalanceCents(JSON.parse(snap.payload), 'CLBD') : null,
   });
