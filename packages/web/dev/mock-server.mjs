@@ -129,6 +129,45 @@ const send = (res, status, body, extra = {}) => {
   res.end(JSON.stringify(body));
 };
 
+const bankMonths = [
+  { month: '2026-12', status: 'aberto', validatedAt: null, note: null, rev: 0, lines: 41 },
+  { month: '2026-11', status: 'aguardando', validatedAt: null, note: null, rev: 0, lines: 63 },
+  { month: '2026-10', status: 'pendente', validatedAt: null, note: null, rev: 0, lines: 70 },
+  { month: '2026-09', status: 'validado', validatedAt: '2026-10-03T09:00:00Z', note: 'Conferido', rev: 1, lines: 66 },
+  { month: '2026-08', status: 'arquivado', validatedAt: null, note: null, rev: 1, lines: 58 },
+];
+const bankMonthDetail = (m) => ({
+  ok: true,
+  report: {
+    stmt: m,
+    hasStatement: m !== '2026-12',
+    balanceCheck:
+      m === '2026-12' ? { openingCents: 120000, expectedCents: 95000, liveCents: 93500, matches: false } : null,
+    recon:
+      m === '2026-10'
+        ? {
+            api: 3,
+            pdf: 3,
+            matched: 2,
+            onlyApi: [{ date: '2026-10-05', amountCents: -1500, desc: 'Café Exemplo' }],
+            onlyPdf: [{ date: '2026-10-20', amountCents: -2200, desc: 'Padaria Exemplo' }],
+            ok: false,
+          }
+        : null,
+    cardPayments: [
+      { date: `${m}-08`, amountCents: 30000, status: 'ok', statement: { stmt: m, totalDueCents: 30000, payDate: `${m}-08` }, cardApi: true },
+      { date: `${m}-22`, amountCents: 12000, status: 'diverge', statement: { stmt: m, totalDueCents: 12500, payDate: `${m}-22` }, cardApi: false },
+      { date: `${m}-28`, amountCents: 4000, status: 'semExtrato', statement: null, cardApi: null },
+    ],
+    outside: { n: 3, totalCents: 21000 },
+    outsideGroups: [
+      { key: 'renda exemplo', n: 1, totalCents: 20000, example: 'Renda Exemplo' },
+      { key: 'taxa exemplo', n: 2, totalCents: 1000, example: 'Taxa Exemplo' },
+    ],
+  },
+  state: { status: bankMonths.find((x) => x.month === m)?.status ?? 'pendente', validatedAt: null, note: null, rev: 0 },
+});
+
 createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
   if (url.pathname === '/gtfs/metro/net.json') return send(res, 200, metroNet);
@@ -149,6 +188,9 @@ createServer((req, res) => {
       return send(res, 200, { ok: true, device: { id: 'd1', name: 'Celular de teste', scope: 'admin' } });
     if (url.pathname === '/api/bank/link')
       return send(res, 200, { ok: true, configured: true, items: bankLinks });
+    if (url.pathname === '/api/bank/months') return send(res, 200, { ok: true, items: bankMonths });
+    if (url.pathname.startsWith('/api/bank/months/'))
+      return send(res, 200, bankMonthDetail(url.pathname.split('/').pop()));
     if (url.pathname === '/api/bank/connect' && req.method === 'POST') {
       bankLinks = [
         {

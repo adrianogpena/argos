@@ -30,6 +30,7 @@ export const ROUTES: RouteDef[] = [
   { pattern: '/carro/:sub', tab: 'carro', title: 'Carro', load: () => import('../routes/Carro.svelte') },
   { pattern: '/gastos', tab: 'gastos', title: 'Gastos', load: () => import('../routes/Gastos.svelte') },
   { pattern: '/gastos/:sub', tab: 'gastos', title: 'Gastos', load: () => import('../routes/Gastos.svelte') },
+  { pattern: '/gastos/banco/:month', tab: 'gastos', title: 'Gastos', load: () => import('../routes/Gastos.svelte') },
   { pattern: '/cartao', tab: 'gastos', title: 'Cartão', load: () => import('../routes/Cartao.svelte') },
   { pattern: '/cartao/:sub', tab: 'gastos', title: 'Cartão', load: () => import('../routes/Cartao.svelte') },
   { pattern: '/faturas', tab: 'gastos', title: 'Faturas', load: () => import('../routes/Faturas.svelte') },

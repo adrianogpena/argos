@@ -32,3 +32,7 @@ Open Banking (PSD2) pelo Enable Banking, em modo restrito (grátis, só as conta
 - **Variável contra o típico:** variável = tudo fora de `recurring`; típico = média de 3 meses até o mesmo dia.
 - **Curva acumulada** (`CumulativeChart`): mês atual, mês anterior, média de 3 meses e previsão de fechamento (`projection`).
 - **Cartão:** parcela do mês vem da simulação do último extrato; "já saiu da conta" = saídas `CARTAO…CREDITO` do mês; compras só da API = linhas da API na conta do cartão menos o que já está em Gastos (aproximado, não entra nos totais).
+
+## Aba Banco (Gastos)
+
+Rota `/gastos/banco` (lista) e `/gastos/banco/:month` (detalhe). `MesesBanco.svelte` lista os meses (`GET /api/bank/months`: estado e linhas); `MesBanco.svelte` mostra `balanceCheck` (divergência é aviso: pode ser atraso do banco), `recon`, `cardPayments` e `outsideGroups` (`GET /api/bank/months/:m`). O painel de conexão (`Banco.svelte`) fica no topo da aba. Divergências só alertam; o mês aberto nunca valida.
