@@ -86,7 +86,7 @@ export const apiLineKey = (kind: AccountKind, accountKey: string, l: OpenLine, s
   return `${base}|${n}`;
 };
 
-/** Ordem estável dentro do mês: dia * 1000 + posição entre as linhas do dia na ordem em que o banco as mandou. */
+/** Ordem estável dentro do mês: dia * 1000 + posição entre as linhas do dia na ordem cronológica (o banco manda o mais novo primeiro; a sincronização inverte). */
 export const apiSeq = (date: string, indexInDay: number): number =>
   Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000) * 1000 + Math.min(indexInDay, 999);
 

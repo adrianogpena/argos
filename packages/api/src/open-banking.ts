@@ -309,6 +309,8 @@ export const syncLink = async (env: Env, f: Fetch, now: number, link: Link): Pro
         seq: apiSeq(line.date, idx),
       });
     }
+    // O banco manda o dia do mais novo para o mais antigo (provado pelo carimbo de hora do entry_reference): inverte para ordem cronológica.
+    for (const it of items) it.seq = apiSeq(it.date, (perDay.get(it.date) ?? 1) - 1 - (it.seq % 1000));
     const raw = [
       ...items.map((i) => ({ id: i.id, tx: i.tx })),
       ...(await Promise.all(rawOnly.map(async (tx) => ({ id: `x${await sha1(JSON.stringify(tx))}`, tx })))),
