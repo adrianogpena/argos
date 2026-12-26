@@ -201,6 +201,45 @@ describe('detalhes do AniList', () => {
     expect(count('reading_media')).toBe(2);
   });
 
+  it('histórico: última leitura, mais lidas no período e repetição sem gravar', async () => {
+    const { h, push, call } = await setup();
+    await push([rich(1, 'CURRENT'), rich(2, 'CURRENT'), rich(3, 'CURRENT')]);
+    const { token } = await h.addDevice('cli', 'hist');
+    const day = (n: number) => Date.parse('2026-12-04T00:00:00Z') / 1000 - n * 86_400;
+    const act = (id: number, media: number, ago: number, progress: string | null, status = 'read chapter') => ({
+      id,
+      status,
+      progress,
+      createdAt: day(ago),
+      media: { id: media },
+    });
+    const activities = [
+      act(1, 1, 400, '1'),
+      act(2, 1, 5, '2'),
+      act(3, 2, 6, '10 - 12'),
+      act(4, 2, 4, '12 - 14'),
+      act(5, 3, 100, '3'),
+      act(6, 3, 1, null, 'paused reading'),
+    ];
+    const send = async (xs: unknown[]) =>
+      (await (
+        await h.req('/api/import/reading-activity', {
+          method: 'POST',
+          token,
+          body: { activities: xs, dryRun: false },
+        })
+      ).json()) as { applied: boolean; counts: Record<string, number> };
+    expect((await send(activities)).counts).toMatchObject({ new: 6, skipped: 0 });
+    expect(await send(activities)).toMatchObject({ applied: false, counts: { unchanged: 6 } });
+    expect((await send([act(2, 1, 5, '2 - 3')])).counts).toMatchObject({ new: 0, updated: 1 });
+    expect((await call('reading_list', { recentDays: 30 })).items).toMatchObject([
+      { mediaId: 2, recentChapters: 5, recentReadDays: 2, lastReadAt: '2026-11-30T00:00:00.000Z' },
+      { mediaId: 1, recentChapters: 2, recentReadDays: 1 },
+    ]);
+    const third = (await call('reading_list', {})).items.find((i) => i.mediaId === 3);
+    expect(third?.lastReadAt).toBe('2026-08-26T00:00:00.000Z');
+  });
+
   it('missing usa os ids do arquivo inteiro', async () => {
     const { push } = await setup();
     await push([rich(1, 'CURRENT'), rich(2, 'CURRENT'), rich(3, 'CURRENT')]);

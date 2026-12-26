@@ -1,8 +1,13 @@
 import {
+  type ActivityRecord,
   ANILIST_FAVOURITES_QUERY,
   ANILIST_QUERY,
+  type AniListActivity,
   type AniListEntry,
+  activityFromAniList,
+  distinctChapters,
   fromAniList,
+  isReadActivity,
   type MediaDetails,
   type MediaRecord,
   mediaFromAniList,
@@ -398,6 +403,103 @@ export const readingEntriesSchema = z.object({
     .max(500),
 });
 
+export const readingActivitySchema = z.object({
+  activities: z
+    .array(
+      z.object({
+        id: z.number().int(),
+        status: str,
+        progress: str,
+        createdAt: z.number().int(),
+        media: z.object({ id: z.number().int() }).nullish(),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+
+/** Grava o histórico por id; um registro que o AniList ampliou (juntou capítulos) é atualizado. */
+export const planReadingActivity = async (
+  db: D1,
+  activities: AniListActivity[],
+  at: string,
+  deviceId: string | null,
+): Promise<ImportPlan & { stmts: Stmt[]; entity: string }> => {
+  const mapped = new Map(
+    activities
+      .map(activityFromAniList)
+      .filter((x): x is ActivityRecord => x !== null)
+      .map((x) => [x.id, x]),
+  );
+  const have = new Map(
+    (
+      await all<ActivityRecord>(
+        db,
+        'SELECT id, media_id AS mediaId, at, status, ch_from AS "from", ch_to AS "to" FROM reading_activity WHERE id IN (SELECT value FROM json_each(?))',
+        JSON.stringify([...mapped.keys()]),
+      )
+    ).map((r) => [r.id, r]),
+  );
+  const key = (r: ActivityRecord): string => JSON.stringify([r.mediaId, r.at, r.status, r.from, r.to]);
+  const todo = [...mapped.values()].filter((r) => {
+    const old = have.get(r.id);
+    return !old || key(old) !== key(r);
+  });
+  const added = todo.filter((r) => !have.has(r.id)).length;
+  const updated = todo.length - added;
+  const stmts: Stmt[] = todo.length
+    ? [
+        db
+          .prepare(
+            `INSERT INTO reading_activity (id, media_id, at, status, ch_from, ch_to)
+             SELECT ${picks(['id', 'mediaId', 'at', 'status', 'from', 'to'])} FROM json_each(?) WHERE true
+             ON CONFLICT(id) DO UPDATE SET media_id = excluded.media_id, at = excluded.at, status = excluded.status,
+               ch_from = excluded.ch_from, ch_to = excluded.ch_to`,
+          )
+          .bind(JSON.stringify(todo)),
+        audit(db, at, deviceId, 'import', 'reading_activity', at, null, { added, updated }),
+      ]
+    : [];
+  return {
+    entity: 'reading_activity',
+    stmts,
+    counts: {
+      received: activities.length,
+      new: added,
+      updated,
+      unchanged: mapped.size - todo.length,
+      skipped: activities.length - mapped.size,
+    },
+  };
+};
+
+type Reads = { lastReadAt: string; chapters: number; days: number };
+
+/** Última leitura, capítulos distintos e dias com leitura por obra, desde `since`. */
+const readsByMedia = async (db: D1, since: string): Promise<Map<number, Reads>> => {
+  const rows = await all<ActivityRecord>(
+    db,
+    'SELECT id, media_id AS mediaId, at, status, ch_from AS "from", ch_to AS "to" FROM reading_activity WHERE at >= ?',
+    since,
+  );
+  const by = new Map<number, ActivityRecord[]>();
+  for (const r of rows) if (isReadActivity(r.status)) by.set(r.mediaId, [...(by.get(r.mediaId) ?? []), r]);
+  return new Map(
+    [...by].map(([id, rs]) => [
+      id,
+      {
+        lastReadAt:
+          rs
+            .map((r) => r.at)
+            .sort()
+            .at(-1) ?? '',
+        chapters: distinctChapters(rs),
+        days: new Set(rs.map((r) => r.at.slice(0, 10))).size,
+      },
+    ]),
+  );
+};
+
 export const planReadingSync = async (
   db: D1,
   a: { user: string },
@@ -478,23 +580,25 @@ const KIND = z.enum(['manga', 'manhwa', 'manhua', 'novel']);
 export const readingListTool = (): Tool => ({
   name: 'reading_list',
   description:
-    'Lista as leituras guardadas (mangá, manhwa, manhua, novels) com status, progresso, progressRatio (progresso ÷ total de capítulos; null sem total), nota (décimos: 75 = 7,5), datas e favorito, para analisar o perfil de leitor e recomendar obras novas. Filtros opcionais por status, tipo, gênero e tag (nomes do AniList, em inglês); minRank é a relevância mínima da tag (0 a 100). A ficha completa de uma obra vem de reading_detail.',
+    'Lista as leituras guardadas (mangá, manhwa, manhua, novels) com status, progresso, progressRatio (progresso ÷ total de capítulos; null sem total), nota (décimos: 75 = 7,5), datas e favorito, para analisar o perfil de leitor e recomendar obras novas. Filtros opcionais por status, tipo, gênero e tag (nomes do AniList, em inglês); minRank é a relevância mínima da tag (0 a 100). lastReadAt é a última leitura no histórico do AniList (mais confiável que activityAt, que muda com qualquer edição). Com recentDays vêm só as obras lidas nesse período, da mais lida para a menos lida, com recentChapters (capítulos distintos) e recentReadDays (dias com leitura). A ficha completa de uma obra vem de reading_detail.',
   schema: z.object({
     status: STATUS.optional(),
     kind: KIND.optional(),
     genre: z.string().max(60).optional(),
     tag: z.string().max(80).optional(),
     minRank: z.number().int().min(0).max(100).default(0),
+    recentDays: z.number().int().min(1).max(3650).optional(),
     limit: z.number().int().min(1).max(500).default(300),
   }),
   readOnly: true,
-  run: async (args, { db }) => {
-    const { status, kind, genre, tag, minRank, limit } = args as {
+  run: async (args, { db, now }) => {
+    const { status, kind, genre, tag, minRank, recentDays, limit } = args as {
       status?: string;
       kind?: string;
       genre?: string;
       tag?: string;
       minRank: number;
+      recentDays?: number;
       limit: number;
     };
     const where: string[] = [];
@@ -515,11 +619,23 @@ export const readingListTool = (): Tool => ({
       );
     const rows = await all<Row>(
       db,
-      `SELECT ${COLS} FROM reading_items ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY activity_at DESC, title LIMIT ?`,
+      `SELECT ${COLS} FROM reading_items ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY activity_at DESC, title`,
       ...binds,
-      limit,
     );
-    return { ok: true, items: rows.map(toReading) };
+    const ever = await readsByMedia(db, '');
+    const items = rows.map(toReading).map((r) => ({ ...r, lastReadAt: ever.get(r.mediaId ?? -1)?.lastReadAt ?? null }));
+    if (!recentDays) return { ok: true, items: items.slice(0, limit) };
+    const recent = await readsByMedia(db, new Date(now() - recentDays * 86_400_000).toISOString());
+    return {
+      ok: true,
+      items: items
+        .flatMap((r) => {
+          const x = recent.get(r.mediaId ?? -1);
+          return x ? [{ ...r, recentChapters: x.chapters, recentReadDays: x.days }] : [];
+        })
+        .sort((a, b) => b.recentChapters - a.recentChapters || b.recentReadDays - a.recentReadDays)
+        .slice(0, limit),
+    };
   },
 });
 

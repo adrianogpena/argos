@@ -2,7 +2,7 @@
 
 Vale a mesma regra número um: nenhum dado pessoal real aqui (nem o nome de usuário do AniList, nem títulos da lista).
 
-**Sem tela no app, de propósito.** Os dados ficam só no banco (migrações `0009_reading.sql` e `0010_reading_details.sql`) para o Claude analisar o gosto do dono, com vários perfis por gênero ou tema, e recomendar ou desaconselhar obras. Quem lê são as ferramentas MCP `reading_list` (filtros `status`, `kind`, `genre`, `tag`, `minRank`) e `reading_detail` (ficha completa de até 20 obras).
+**Sem tela no app, de propósito.** Os dados ficam só no banco (migrações `0009_reading.sql` e `0010_reading_details.sql`) para o Claude analisar o gosto do dono, com vários perfis por gênero ou tema, e recomendar ou desaconselhar obras. Quem lê são as ferramentas MCP `reading_list` (filtros `status`, `kind`, `genre`, `tag`, `minRank`, `recentDays`) e `reading_detail` (ficha completa de até 20 obras).
 
 | Tabela | Conteúdo |
 |---|---|
@@ -11,11 +11,14 @@ Vale a mesma regra número um: nenhum dado pessoal real aqui (nem o nome de usu�
 | `reading_tags`, `reading_media_tags` | dicionário de tags (nome, categoria) e tag por obra (`rank` de 0 a 100, `spoiler`) |
 | `reading_media_genres`, `reading_media_staff` | gêneros e equipe (até 25 por obra) |
 | `reading_media_links` | relações e até 10 recomendações (`relation = 'RECOMMENDATION'`, votos em `rating`) |
+| `reading_activity` | histórico de atividades do AniList (o do Overview): quando cada capítulo foi lido |
 
 - **Status** como no AniList, em inglês: reading, planning, completed, rereading, paused, dropped.
 - **Tipos**: manga, manhwa, manhua e novel. Do AniList: formato `NOVEL` → novel; senão pelo país de origem (KR manhwa, CN/TW/HK manhua, resto mangá).
 - **Nota** em décimos (7,5 → 75).
 - **Datas** como informadas: AAAA, AAAA-MM ou AAAA-MM-DD.
+- **Última leitura** (`lastReadAt`): sai do histórico, só de capítulo lido ou obra concluída. É mais confiável que `activity_at` (`updatedAt` do AniList), que muda com qualquer edição. "Reading" sem leitura há muito tempo é abandono provável.
+- **Mais lidos no período**: `reading_list` com `recentDays` ordena por capítulos distintos lidos.
 - `source`: `anilist` (importado) ou `manual`.
 
 ## Atualizar a lista
@@ -24,5 +27,6 @@ O AniList recusa (403) as buscas feitas pelo Worker, então a lista é baixada n
 
 1. Na página do AniList com o login do dono (sem login, as entradas privadas não vêm), rode `ANILIST_QUERY` e `ANILIST_FAVOURITES_QUERY` (`packages/core/src/reading/anilist-query.ts`), página por página. Junte as entradas sem repetir `media.id` e marque `favourite: true` nas favoritas.
 2. Salve `{entries:[...]}` **fora do repositório** e rode `npm run argos -- push reading <arquivo>` (simula; `--apply` grava). O CLI manda lotes de 50. Apague o arquivo depois.
+3. Histórico: `ANILIST_ACTIVITY_QUERY`, página por página (cerca de 30 pedidos por minuto; para atualizar, bastam as páginas novas), salvo como `{activities:[...]}` e enviado com `push reading-activity`.
 
 Só o que mudou é gravado; nada é apagado (o que sumiu do AniList entra em `missing`). Tags, gêneros, equipe e ligações são refeitos só nas obras em que mudaram. Favorito que não está na lista não é guardado. A ferramenta `reading_sync` busca direto pelo Worker e só funciona se o AniList voltar a aceitá-lo.

@@ -1,13 +1,13 @@
 import { parseCsv } from '@argos/core/car';
 import { examRecord, resultRecord } from '@argos/core/health';
 import { type BuildEntry, buildRecords, type Expense, isMonth, type LearnedRule } from '@argos/core/money';
-import type { AniListEntry } from '@argos/core/reading';
+import type { AniListActivity, AniListEntry } from '@argos/core/reading';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { requireScope } from './auth.js';
 import type { D1, Stmt } from './d1.js';
 import { err } from './errors.js';
-import { planReadingEntries, readingEntriesSchema } from './reading.js';
+import { planReadingActivity, planReadingEntries, readingActivitySchema, readingEntriesSchema } from './reading.js';
 import type { AppEnv, Clock } from './types.js';
 import { audit, ensureCategory } from './write.js';
 
@@ -616,5 +616,8 @@ export const importRoutes = (app: Hono<AppEnv>, now: Clock): void => {
   route('unir-net', unirNetSchema, planUnirNet);
   route('reading', readingEntriesSchema, (db, a, at, dev) =>
     planReadingEntries(db, a.entries as AniListEntry[], at, dev, a.ids),
+  );
+  route('reading-activity', readingActivitySchema, (db, a, at, dev) =>
+    planReadingActivity(db, a.activities as AniListActivity[], at, dev),
   );
 };

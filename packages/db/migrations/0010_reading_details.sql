@@ -28,3 +28,7 @@ CREATE TABLE reading_media_staff (media_id INTEGER NOT NULL, staff_id INTEGER NO
 -- relation: ADAPTATION, SEQUEL, SIDE_STORY... ou RECOMMENDATION (com os votos em rating)
 CREATE TABLE reading_media_links (media_id INTEGER NOT NULL, relation TEXT NOT NULL, other_id INTEGER NOT NULL,
   title TEXT, type TEXT, format TEXT, rating INTEGER, PRIMARY KEY (media_id, relation, other_id));
+-- histórico de atividades do AniList (id de lá): de onde sai a última leitura; ch_from/ch_to = capítulos do registro
+CREATE TABLE reading_activity (id INTEGER PRIMARY KEY, media_id INTEGER NOT NULL, at TEXT NOT NULL,
+  status TEXT NOT NULL, ch_from INTEGER, ch_to INTEGER);
+CREATE INDEX reading_activity_media ON reading_activity(media_id, at);

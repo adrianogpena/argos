@@ -22,3 +22,7 @@ export const ANILIST_QUERY = `query($u:String,$c:Int){
 /** Favoritos (mangás e novels) do usuário, em páginas (`$p` a partir de 1). */
 export const ANILIST_FAVOURITES_QUERY =
   'query($u:String,$p:Int){User(name:$u){favourites{manga(page:$p,perPage:25){pageInfo{hasNextPage} nodes{id}}}}}';
+
+/** Histórico de atividades da lista (`$i` = id do usuário), do mais novo ao mais antigo, em páginas de 50. */
+export const ANILIST_ACTIVITY_QUERY =
+  'query($i:Int,$p:Int){Page(page:$p,perPage:50){pageInfo{hasNextPage} activities(userId:$i,type:MANGA_LIST,sort:ID_DESC){... on ListActivity{id status progress createdAt media{id}}}}}';
