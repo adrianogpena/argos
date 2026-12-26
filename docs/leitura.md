@@ -37,6 +37,7 @@ Vários perfis por tema, cada um com os temas que o definem e as tags vinculadas
 - **Obra no perfil**: tem um tema de `any_of`, dois de `two_of`, ou foi vinculada à mão (`media_ids`). É calculado na consulta, então uma obra nova entra sozinha. Tag do AniList vale com `rank` a partir de 60; categoria do MangaUpdates, com voto positivo.
 - **Gostou ou parou** (`readingTaste`): gostou = concluída, relendo ou lida no último ano; parou = largada, pausada ou "Reading" parada há mais de um ano. Planejada não conta.
 - **Ferramenta `reading_profiles`**: sem `profile`, o resumo; com `profile`, também as obras e as candidatas (recomendações do AniList e do MangaUpdates para as obras gostadas, sem as que já estão na lista).
+- **Toda obra citada com link** (decisão do dono): as ferramentas `reading_list`, `reading_detail` e `reading_profiles` devolvem `link`, a obra já em Markdown (`workLink`: MangaUpdates e, na falta, AniList), também nas obras de base (`from`), e a regra `LINK_RULE` na descrição e na resposta. Vale para qualquer menção, mesmo repetida na frase.
 - **Trocar os perfis**: `npm run argos -- push reading-profiles <arquivo>` (`{profiles, tags}`; simula, `--apply` grava). Troca todos de uma vez.
 - **Decisão do dono**: não há tags "a evitar"; os temas das obras paradas não foram o motivo de parar.
 

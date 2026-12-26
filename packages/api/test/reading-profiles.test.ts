@@ -63,8 +63,9 @@ const setup = async () => {
   });
   h.d
     .prepare(
-      `INSERT INTO reading_mu (media_id, mu_id, match, title, categories, recommendations, checked_at)
-       VALUES (3, 30, 'auto', 'Obra Três', '[{"name":"Cooking","votes":0}]', '[]', 'x')`,
+      `INSERT INTO reading_mu (media_id, mu_id, match, title, url, categories, recommendations, checked_at)
+       VALUES (3, 30, 'auto', 'Obra Três', NULL, '[{"name":"Cooking","votes":0}]', '[]', 'x'),
+              (1, 10, 'auto', 'Obra Um', 'https://www.mangaupdates.com/series/um', '[]', '[]', 'x')`,
     )
     .run();
   const run = async (args: object) =>
@@ -106,8 +107,15 @@ describe('perfis de leitura', () => {
     });
     const one = await s.run({ profile: 'food & travel' });
     expect((one.items as { mediaId: number }[]).map((i) => i.mediaId).sort()).toEqual([1, 2, 4]);
+    expect(one.rule).toMatch(/link/);
+    expect((one.items as { link: string }[]).every((i) => /^\[Obra .+\]\(https:/.test(i.link))).toBe(true);
     expect(one.candidates).toEqual([
-      { title: 'Obra Nova', score: 1, from: ['Obra Um'], urls: ['https://anilist.co/manga/50'] },
+      {
+        link: '[Obra Nova](https://anilist.co/manga/50)',
+        score: 1,
+        from: ['[Obra Um](https://www.mangaupdates.com/series/um)'],
+        urls: ['https://anilist.co/manga/50'],
+      },
     ]);
     await expect(s.run({ profile: 'nada' })).rejects.toThrow(/Food & Travel/);
   });

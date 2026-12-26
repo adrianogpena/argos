@@ -98,7 +98,9 @@ describe('syncMu', () => {
     const list = (await readingListTool().run({ minRank: 0, limit: 10, category: 'slime' }, s.ctx)) as {
       items: object[];
     };
-    expect(list.items).toMatchObject([{ mediaId: 1, latestChapter: 8, chaptersBehind: 3 }]);
+    expect(list.items).toMatchObject([
+      { mediaId: 1, latestChapter: 8, chaptersBehind: 3, link: expect.stringContaining('](https://example.com/900)') },
+    ]);
     const link = muTools(api).find((t) => t.name === 'reading_link');
     await link?.run({ mediaId: 2, muId: 900, apply: true }, s.ctx);
     const detail = (await readingDetailTool().run({ mediaIds: [2] }, s.ctx)) as { items: object[] };

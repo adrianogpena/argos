@@ -1,6 +1,7 @@
 import {
   hasTag,
   inProfile,
+  LINK_RULE,
   MIN_TAG_RANK,
   type Profile,
   rankSuggestions,
@@ -9,6 +10,7 @@ import {
   type Suggestion,
   THEME_SOURCES,
   type Theme,
+  workLink,
 } from '@argos/core/reading';
 import { z } from 'zod';
 import type { D1, Stmt } from './d1.js';
@@ -92,6 +94,7 @@ type Work = {
   status: Status;
   progress: number;
   url: string | null;
+  muUrl: string | null;
   lastReadAt: string | null;
 };
 type ProfileRow = { name: string; any_of: string; two_of: string; media_ids: string };
@@ -151,8 +154,7 @@ const loadSuggestions = async (db: D1, liked: Work[]): Promise<{ suggestions: Su
 
 export const readingProfilesTool = (): Tool => ({
   name: 'reading_profiles',
-  description:
-    'Perfis de leitor do dono: ponto de partida para recomendar mangá, manhwa, manhua ou novel. Sem profile, lista os perfis com os temas que os definem (os nomes de busca no AniList e no MangaUpdates), as tags vinculadas e os números. Com profile (o nome), traz também as obras do perfil e candidates: obras fora da lista que o AniList e o MangaUpdates sugerem a partir das obras gostadas dele (score = quantas levam a ela por indicação de leitores; 0.25 = só sugestão automática; cite as fontes com o link). liked = concluída, relendo ou lida no último ano; stopped = largada, pausada ou parada há mais de um ano. tags: kind base define o perfil, linked costuma aparecer nele (sharePct = % das gostadas do perfil; likedPct = % de gostadas entre todas as obras com a tag). Os temas das obras paradas não são o motivo de o dono ter parado: não os use para descartar obras. Antes de recomendar, confira a obra na web e, com reading_list, se ela já está na lista.',
+  description: `${LINK_RULE} Perfis de leitor do dono: ponto de partida para recomendar mangá, manhwa, manhua ou novel. Sem profile, lista os perfis com os temas que os definem (os nomes de busca no AniList e no MangaUpdates), as tags vinculadas e os números. Com profile (o nome), traz também as obras do perfil e candidates: obras fora da lista que o AniList e o MangaUpdates sugerem a partir das obras gostadas dele (score = quantas levam a ela por indicação de leitores; 0.25 = só sugestão automática; cite as fontes com o link). liked = concluída, relendo ou lida no último ano; stopped = largada, pausada ou parada há mais de um ano. tags: kind base define o perfil, linked costuma aparecer nele (sharePct = % das gostadas do perfil; likedPct = % de gostadas entre todas as obras com a tag). Os temas das obras paradas não são o motivo de o dono ter parado: não os use para descartar obras. Antes de recomendar, confira a obra na web e, com reading_list, se ela já está na lista.`,
   schema: z.object({
     profile: z.string().max(60).optional(),
     limit: z.number().int().min(1).max(100).default(30),
@@ -184,8 +186,9 @@ export const readingProfilesTool = (): Tool => ({
     );
     const works = await all<Work>(
       db,
-      `SELECT CAST(i.source_id AS INTEGER) AS mediaId, i.title, i.kind, i.status, i.progress, i.url, a.last AS lastReadAt
-       FROM reading_items i LEFT JOIN (SELECT media_id, max(at) AS last FROM reading_activity
+      `SELECT CAST(i.source_id AS INTEGER) AS mediaId, i.title, i.kind, i.status, i.progress, i.url, u.url AS muUrl, a.last AS lastReadAt
+       FROM reading_items i LEFT JOIN reading_mu u ON u.media_id = CAST(i.source_id AS INTEGER)
+       LEFT JOIN (SELECT media_id, max(at) AS last FROM reading_activity
          WHERE status LIKE 'read %' OR status LIKE 'reread%' OR status = 'completed' GROUP BY media_id) a
          ON a.media_id = CAST(i.source_id AS INTEGER)
        WHERE i.source = 'anilist' ORDER BY a.last DESC, i.title`,
@@ -234,6 +237,7 @@ export const readingProfilesTool = (): Tool => ({
     if (!asked)
       return {
         ok: true,
+        rule: LINK_RULE,
         works: read.length,
         liked: read.filter((w) => w.taste === 'liked').length,
         withoutProfile: read.filter((w) => !profiles.some((p) => inProfile(p, w.mediaId, of(w)))).length,
@@ -241,19 +245,29 @@ export const readingProfilesTool = (): Tool => ({
       };
     const one = items[0] as (typeof items)[number];
     const { suggestions, owned } = await loadSuggestions(db, one.likedWorks);
+    const link = (w: Work): string => workLink(w.title, [w.muUrl, w.url, `https://anilist.co/manga/${w.mediaId}`]);
+    const linkOf = new Map(one.likedWorks.map((w) => [w.title, link(w)]));
     return {
       ok: true,
+      rule: LINK_RULE,
       profile: strip(one),
-      items: one.mine.map(({ mediaId, title, kind, status, progress, lastReadAt, taste }) => ({
-        mediaId,
-        title,
-        kind,
-        status,
-        progress,
-        lastReadAt,
-        taste,
+      items: one.mine.map((w) => ({
+        mediaId: w.mediaId,
+        link: link(w),
+        kind: w.kind,
+        status: w.status,
+        progress: w.progress,
+        lastReadAt: w.lastReadAt,
+        taste: w.taste,
       })),
-      candidates: rankSuggestions(suggestions, owned).slice(0, limit),
+      candidates: rankSuggestions(suggestions, owned)
+        .slice(0, limit)
+        .map(({ title, score, from, urls }) => ({
+          link: workLink(title, urls),
+          score,
+          from: from.map((f) => linkOf.get(f) ?? f),
+          urls,
+        })),
     };
   },
 });

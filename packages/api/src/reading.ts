@@ -9,10 +9,12 @@ import {
   distinctChapters,
   fromAniList,
   isReadActivity,
+  LINK_RULE,
   type MediaDetails,
   type MediaRecord,
   mediaFromAniList,
   type ReadingRecord,
+  workLink,
 } from '@argos/core/reading';
 import { z } from 'zod';
 import type { D1, Stmt } from './d1.js';
@@ -581,8 +583,7 @@ const KIND = z.enum(['manga', 'manhwa', 'manhua', 'novel']);
 
 export const readingListTool = (): Tool => ({
   name: 'reading_list',
-  description:
-    'Lista as leituras guardadas (mangá, manhwa, manhua, novels) com status, progresso, progressRatio (progresso ÷ total de capítulos; null sem total), nota (décimos: 75 = 7,5), datas e favorito, para analisar o perfil de leitor e recomendar obras novas. Filtros opcionais por status, tipo, gênero e tag (nomes do AniList, em inglês); minRank é a relevância mínima da tag (0 a 100). lastReadAt é a última leitura no histórico do AniList (mais confiável que activityAt, que muda com qualquer edição). O progresso e o status vêm do AniList (é onde o dono atualiza o que lê). Do MangaUpdates vêm latestChapter (último capítulo traduzido), chaptersBehind (quantos saíram depois do progresso; a numeração pode divergir em obras com temporadas), muRating (0 a 10) e muUrl (cite o MangaUpdates com o link); category filtra pelas categorias de lá, em inglês. Com recentDays vêm só as obras lidas nesse período, da mais lida para a menos lida, com recentChapters (capítulos distintos) e recentReadDays (dias com leitura). A ficha completa de uma obra vem de reading_detail.',
+  description: `${LINK_RULE} Lista as leituras guardadas (mangá, manhwa, manhua, novels) com status, progresso, progressRatio (progresso ÷ total de capítulos; null sem total), nota (décimos: 75 = 7,5), datas e favorito, para analisar o perfil de leitor e recomendar obras novas. Filtros opcionais por status, tipo, gênero e tag (nomes do AniList, em inglês); minRank é a relevância mínima da tag (0 a 100). lastReadAt é a última leitura no histórico do AniList (mais confiável que activityAt, que muda com qualquer edição). O progresso e o status vêm do AniList (é onde o dono atualiza o que lê). Do MangaUpdates vêm latestChapter (último capítulo traduzido), chaptersBehind (quantos saíram depois do progresso; a numeração pode divergir em obras com temporadas), muRating (0 a 10) e muUrl (cite o MangaUpdates com o link); category filtra pelas categorias de lá, em inglês. Com recentDays vêm só as obras lidas nesse período, da mais lida para a menos lida, com recentChapters (capítulos distintos) e recentReadDays (dias com leitura). A ficha completa de uma obra vem de reading_detail.`,
   schema: z.object({
     status: STATUS.optional(),
     kind: KIND.optional(),
@@ -642,6 +643,7 @@ export const readingListTool = (): Tool => ({
       const m = mu.get(r.mediaId ?? -1);
       return {
         ...r,
+        link: workLink(r.title, [m?.url, r.url]),
         lastReadAt: ever.get(r.mediaId ?? -1)?.lastReadAt ?? null,
         latestChapter: m?.latest_chapter ?? null,
         chaptersBehind: r.status === 'completed' ? null : chaptersBehind(m?.latest_chapter ?? null, r.progress),
@@ -649,10 +651,11 @@ export const readingListTool = (): Tool => ({
         muUrl: m?.url ?? null,
       };
     });
-    if (!recentDays) return { ok: true, items: items.slice(0, limit) };
+    if (!recentDays) return { ok: true, rule: LINK_RULE, items: items.slice(0, limit) };
     const recent = await readsByMedia(db, new Date(now() - recentDays * 86_400_000).toISOString());
     return {
       ok: true,
+      rule: LINK_RULE,
       items: items
         .flatMap((r) => {
           const x = recent.get(r.mediaId ?? -1);
@@ -666,8 +669,7 @@ export const readingListTool = (): Tool => ({
 
 export const readingDetailTool = (): Tool => ({
   name: 'reading_detail',
-  description:
-    'Ficha completa de até 20 leituras, pelo mediaId que reading_list devolve: a entrada do dono, a obra (descrição, sinônimos, formato, origem, médias, popularidade, datas), gêneros, tags (categoria, rank, spoiler), equipe, relações e recomendações do AniList; em mangaupdates, a ficha complementar de lá (último capítulo, nota, categorias com votos, recomendações; cite com o link).',
+  description: `${LINK_RULE} Ficha completa de até 20 leituras, pelo mediaId que reading_list devolve: a entrada do dono, a obra (descrição, sinônimos, formato, origem, médias, popularidade, datas), gêneros, tags (categoria, rank, spoiler), equipe, relações e recomendações do AniList; em mangaupdates, a ficha complementar de lá (último capítulo, nota, categorias com votos, recomendações; cite com o link).`,
   schema: z.object({ mediaIds: z.array(z.number().int()).min(1).max(20) }),
   readOnly: true,
   run: async (args, { db }) => {
@@ -709,13 +711,20 @@ export const readingDetailTool = (): Tool => ({
       xs.filter((x) => x.media_id === id).map(({ media_id: _m, ...x }) => x);
     return {
       ok: true,
+      rule: LINK_RULE,
       items: items.map(toReading).map((entry) => ({
+        link: workLink(entry.title, [mu.find((m) => m.media_id === entry.mediaId)?.url, entry.url]),
         entry,
         media: media.find((m) => m.id === entry.mediaId) ?? null,
         genres: of(genres, entry.mediaId).map((g) => g.genre),
         tags: of(tags, entry.mediaId),
         staff: of(staff, entry.mediaId),
-        links: of(links, entry.mediaId),
+        links: of(links, entry.mediaId).map((l) => ({
+          ...l,
+          link: l.title
+            ? workLink(String(l.title), [`https://anilist.co/${l.type === 'ANIME' ? 'anime' : 'manga'}/${l.other_id}`])
+            : null,
+        })),
         mangaupdates: mu.filter((m) => m.media_id === entry.mediaId).map(toMu)[0] ?? null,
       })),
     };

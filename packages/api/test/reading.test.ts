@@ -183,7 +183,7 @@ describe('detalhes do AniList', () => {
       staff: [{ name: 'Autora Fictícia', role: 'Story' }],
       links: [
         { relation: 'RECOMMENDATION', other_id: 60, rating: 5 },
-        { relation: 'SEQUEL', other_id: 50, title: 'Sequência' },
+        { relation: 'SEQUEL', other_id: 50, link: '[Sequência](https://anilist.co/manga/50)' },
       ],
     });
   });
