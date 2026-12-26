@@ -10,6 +10,7 @@
     "./money": "./src/money/index.ts",
     "./card": "./src/card/index.ts",
     "./home": "./src/home/index.ts",
-    "./documents": "./src/documents/index.ts"
+    "./documents": "./src/documents/index.ts",
+    "./reading": "./src/reading/index.ts"
   }
 }

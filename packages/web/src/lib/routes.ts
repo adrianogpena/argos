@@ -1,6 +1,6 @@
 import type { Component } from 'svelte';
 
-export type Tab = 'inicio' | 'transporte' | 'carro' | 'gastos' | 'saude';
+export type Tab = 'inicio' | 'transporte' | 'carro' | 'gastos' | 'saude' | 'leitura';
 
 export interface RouteDef {
   pattern: string;
@@ -15,6 +15,7 @@ export const TABS: { tab: Tab; label: string; href: string }[] = [
   { tab: 'carro', label: 'Carro', href: '/carro' },
   { tab: 'gastos', label: 'Gastos', href: '/gastos' },
   { tab: 'saude', label: 'Saúde', href: '/saude' },
+  { tab: 'leitura', label: 'Leitura', href: '/leitura' },
 ];
 
 export const ROUTES: RouteDef[] = [
@@ -37,6 +38,7 @@ export const ROUTES: RouteDef[] = [
   { pattern: '/faturas/:sub', tab: 'gastos', title: 'Faturas', load: () => import('../routes/Faturas.svelte') },
   { pattern: '/saude', tab: 'saude', title: 'Saúde', load: () => import('../routes/Saude.svelte') },
   { pattern: '/saude/:membro/:sub', tab: 'saude', title: 'Saúde', load: () => import('../routes/Saude.svelte') },
+  { pattern: '/leitura', tab: 'leitura', title: 'Leitura', load: () => import('../routes/Leitura.svelte') },
   { pattern: '/aparelhos', tab: null, title: 'Aparelhos', load: () => import('../routes/Devices.svelte') },
   { pattern: '/sobre', tab: null, title: 'Sobre', load: () => import('../routes/About.svelte') },
 ];

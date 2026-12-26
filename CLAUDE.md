@@ -2,7 +2,7 @@
 
 Leia este arquivo inteiro antes de mexer em qualquer coisa. O dono fala português (Brasil); converse e escreva as telas em português.
 
-O Argos é um painel pessoal (dashboard) para os dados do dia a dia do dono: Início, Transporte (ônibus STCP/UNIR e Metro), Carro, Gastos, Cartão, Saúde e Faturas. O nome vem de **Argos**, o gigante de cem olhos.
+O Argos é um painel pessoal (dashboard) para os dados do dia a dia do dono: Início, Transporte (ônibus STCP/UNIR e Metro), Carro, Gastos, Cartão, Saúde, Faturas e Leitura. O nome vem de **Argos**, o gigante de cem olhos.
 
 Os detalhes ficam em `docs/` (no repositório, para qualquer sessão ler). Abra só o arquivo do assunto em que for mexer:
 
@@ -13,6 +13,7 @@ Os detalhes ficam em `docs/` (no repositório, para qualquer sessão ler). Abra 
 | Preço do gasóleo (Carro) | `docs/carro.md` |
 | Extrato do banco e Gastos | `docs/gastos.md` |
 | Faturas do mercado, QR fiscal, e-fatura | `docs/faturas.md` |
+| Leitura (mangá, manhwa, manhua, novels; AniList) | `docs/leitura.md` |
 | Testes | `docs/testes.md` |
 | Ideias futuras | `docs/ideias.md` |
 | Histórico: aceites de cada fase e a virada para produção | `docs/historico/` |
