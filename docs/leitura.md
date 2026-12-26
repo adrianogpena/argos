@@ -30,6 +30,20 @@ O AniList é a fonte do que o dono lê (status, progresso, datas). O MangaUpdate
 - **`chaptersBehind`**: último traduzido menos o progresso. A numeração pode divergir do AniList (temporadas que recomeçam do 1).
 - **Regras da API**: User-Agent com o nome do app, cerca de 2 buscas por segundo, citar o MangaUpdates com link; nada de copiar a base em massa nem usar os dados para treinar IA.
 
+## Perfis de leitor
+
+Vários perfis por tema, cada um com os temas que o definem e as tags vinculadas (nomes em inglês, como nos sites). Os perfis ficam só no banco (migração `0012`: `reading_profiles`, `reading_profile_tags`, `reading_profile_links`).
+
+- **Obra no perfil**: tem um tema de `any_of`, dois de `two_of`, ou foi vinculada à mão (`media_ids`). É calculado na consulta, então uma obra nova entra sozinha. Tag do AniList vale com `rank` a partir de 60; categoria do MangaUpdates, com voto positivo.
+- **Gostou ou parou** (`readingTaste`): gostou = concluída, relendo ou lida no último ano; parou = largada, pausada ou "Reading" parada há mais de um ano. Planejada não conta.
+- **Ferramenta `reading_profiles`**: sem `profile`, o resumo; com `profile`, também as obras e as candidatas (recomendações do AniList e do MangaUpdates para as obras gostadas, sem as que já estão na lista).
+- **Trocar os perfis**: `npm run argos -- push reading-profiles <arquivo>` (`{profiles, tags}`; simula, `--apply` grava). Troca todos de uma vez.
+- **Decisão do dono**: não há tags "a evitar"; os temas das obras paradas não foram o motivo de parar.
+
+### No Claude do celular
+
+O conector é adicionado em `claude.ai/customize/connectors` (a conta leva para o app): URL do Worker terminada em `/mcp` (a mesma do `.mcp.json`; o site não repassa `/mcp`); em "Sign-in method", "API key", enviado como `Authorization: Bearer`. O token é de um aparelho próprio, de escopo `mcp`, para poder ser revogado sozinho; esse escopo alcança todas as ferramentas, não só as de leitura.
+
 ## Atualizar a lista
 
 O AniList recusa (403) as buscas feitas pelo Worker, então a lista é baixada no navegador do dono e enviada pelo CLI:

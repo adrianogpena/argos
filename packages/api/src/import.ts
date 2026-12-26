@@ -8,6 +8,7 @@ import { requireScope } from './auth.js';
 import type { D1, Stmt } from './d1.js';
 import { err } from './errors.js';
 import { planReadingActivity, planReadingEntries, readingActivitySchema, readingEntriesSchema } from './reading.js';
+import { planReadingProfiles, readingProfilesSchema } from './reading-profiles.js';
 import type { AppEnv, Clock } from './types.js';
 import { audit, ensureCategory } from './write.js';
 
@@ -620,4 +621,5 @@ export const importRoutes = (app: Hono<AppEnv>, now: Clock): void => {
   route('reading-activity', readingActivitySchema, (db, a, at, dev) =>
     planReadingActivity(db, a.activities as AniListActivity[], at, dev),
   );
+  route('reading-profiles', readingProfilesSchema, planReadingProfiles);
 };

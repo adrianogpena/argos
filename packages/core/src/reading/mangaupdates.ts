@@ -42,7 +42,7 @@ export interface MuWork {
 
 const TYPE: Record<Kind, string> = { manga: 'Manga', manhwa: 'Manhwa', manhua: 'Manhua', novel: 'Novel' };
 
-const normTitle = (s: string): string =>
+export const normTitle = (s: string): string =>
   s
     .replace(/\((novel|manga|manhwa|manhua)\)\s*$/i, '')
     .toLowerCase()

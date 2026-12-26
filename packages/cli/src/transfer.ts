@@ -12,6 +12,7 @@ export const ROUTES = [
   'health-exam',
   'reading',
   'reading-activity',
+  'reading-profiles',
 ] as const;
 export type Route = (typeof ROUTES)[number];
 
@@ -37,6 +38,7 @@ export const splitBodies = (route: Route, text: string): Body[] => {
   }
   const data: unknown = JSON.parse(text);
   const obj = asObject(data);
+  if (route === 'reading-profiles') return [obj];
   const keys: Partial<Record<Route, string>> = {
     'bank-lines': 'lines',
     expenses: 'entries',

@@ -106,6 +106,7 @@ describe('/mcp: protocolo e acesso', () => {
       'reading_link',
       'reading_list',
       'reading_mu_sync',
+      'reading_profiles',
       'reading_sync',
       'receipts_compare',
       'receipts_import',
