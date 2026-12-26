@@ -50,7 +50,12 @@ export interface ReconItem {
 export interface BankMonthReport {
   stmt: string;
   hasStatement: boolean;
-  balanceCheck: { openingCents: number; expectedCents: number; liveCents: number | null; matches: boolean | null } | null;
+  balanceCheck: {
+    openingCents: number;
+    expectedCents: number;
+    liveCents: number | null;
+    matches: boolean | null;
+  } | null;
   recon: { api: number; pdf: number; matched: number; onlyApi: ReconItem[]; onlyPdf: ReconItem[]; ok: boolean } | null;
   cardPayments: {
     date: string;
@@ -82,7 +87,8 @@ export const statusLabel = (s: string): string => STATUS_LABEL[s as MonthStatus]
 export const linesLabel = (n: number): string => (n === 1 ? '1 linha' : `${n} linhas`);
 
 export const cardPaymentLabel = (p: BankMonthReport['cardPayments'][number]): string => {
-  const api = p.cardApi === null ? '' : p.cardApi ? '; a API do cartão confirma' : '; a API do cartão não mostra o crédito';
+  const api =
+    p.cardApi === null ? '' : p.cardApi ? '; a API do cartão confirma' : '; a API do cartão não mostra o crédito';
   if (p.status === 'ok') return `confere com o extrato do cartão${api}`;
   if (p.status === 'diverge') return `o extrato do cartão tem outro valor${api}`;
   return `extrato do cartão ainda não importado${api}`;

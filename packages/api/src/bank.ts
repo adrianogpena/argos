@@ -133,9 +133,17 @@ export const validateMonth = async (
   if (!o.undo && r.report.accounts.some((a) => a.balanced === false))
     return { ok: false, code: 'validation', message: 'an account does not balance; fix the statement first' };
   if (!o.undo && r.report.recon && !r.report.recon.ok)
-    return { ok: false, code: 'validation', message: 'API and statement lines differ; review the reconciliation first' };
+    return {
+      ok: false,
+      code: 'validation',
+      message: 'API and statement lines differ; review the reconciliation first',
+    };
   if (!o.undo && r.report.cardPayments.some((p) => p.status === 'diverge'))
-    return { ok: false, code: 'validation', message: 'a card payment differs from the card statement; review it first' };
+    return {
+      ok: false,
+      code: 'validation',
+      message: 'a card payment differs from the card statement; review it first',
+    };
   const { debitLines: _d, ...snapshot } = r.report;
   const status = o.undo ? MONTH_STATUS.pending : MONTH_STATUS.validated;
   await db.batch([

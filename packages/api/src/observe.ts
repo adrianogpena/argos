@@ -10,10 +10,7 @@ const PAGE_MAX = 200;
 
 /** Gravação auditável: método de escrita em /api/*, aceita (2xx). */
 export const isAuditedWrite = (method: string, path: string, status: number): boolean =>
-  path.startsWith('/api/') &&
-  !READ_METHODS.has(method) &&
-  status >= 200 &&
-  status < 300;
+  path.startsWith('/api/') && !READ_METHODS.has(method) && status >= 200 && status < 300;
 
 export const statsStmt = (db: D1, day: string, status: number, write: boolean): Stmt =>
   db

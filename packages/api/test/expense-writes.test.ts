@@ -3,7 +3,6 @@ import { harness } from './helpers.js';
 
 type H = ReturnType<typeof harness>;
 
-
 const seed = (h: H) => {
   h.d.prepare("INSERT INTO categories (name, sort, builtin) VALUES ('Mercado', 1, 1), ('Casa', 2, 1)").run();
   h.d

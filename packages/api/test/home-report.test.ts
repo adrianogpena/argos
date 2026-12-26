@@ -18,7 +18,7 @@ describe('GET /api/reports/home', () => {
       )
       .run();
     const r = await h.req('/api/reports/home', { token });
-    const j = (await r.json()) as Record<string, any>;
+    const j = (await r.json()) as { daily: { days: number; totals: number[] } } & Record<string, unknown>;
     expect(r.status).toBe(200);
     expect(j).toMatchObject({ ok: true, month: '2026-12', totalCents: 3000, fallback: false, pendingReview: 1 });
     expect(j.daily.days).toBe(4);
@@ -31,7 +31,7 @@ describe('GET /api/reports/home', () => {
   it('sem dados devolve zeros', async () => {
     const h = harness();
     const { token } = await h.addDevice('app');
-    const j = (await (await h.req('/api/reports/home', { token })).json()) as Record<string, any>;
+    const j = (await (await h.req('/api/reports/home', { token })).json()) as Record<string, unknown>;
     expect(j).toMatchObject({ ok: true, totalCents: 0, pendingReview: 0, tank: null });
   });
 });

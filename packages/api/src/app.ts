@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { authenticate, newToken, requireScope, sameOrigin, sha256Hex } from './auth.js';
+import { authenticate, newToken, sameOrigin, sha256Hex } from './auth.js';
 import { bankRoutes } from './bank.js';
 import { crudRoutes } from './crud.js';
 import { deviceRoutes } from './devices.js';

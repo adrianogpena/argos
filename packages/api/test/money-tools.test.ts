@@ -17,7 +17,6 @@ const call = async (h: H, token: string, name: string, args: unknown = {}) => {
   return { isError: !!r.isError, data: r.isError ? text : JSON.parse(text) };
 };
 
-
 const seedCard = (h: H, balanced = true) => {
   h.d
     .prepare(

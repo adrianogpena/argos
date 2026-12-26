@@ -155,8 +155,20 @@ const bankMonthDetail = (m) => ({
           }
         : null,
     cardPayments: [
-      { date: `${m}-08`, amountCents: 30000, status: 'ok', statement: { stmt: m, totalDueCents: 30000, payDate: `${m}-08` }, cardApi: true },
-      { date: `${m}-22`, amountCents: 12000, status: 'diverge', statement: { stmt: m, totalDueCents: 12500, payDate: `${m}-22` }, cardApi: false },
+      {
+        date: `${m}-08`,
+        amountCents: 30000,
+        status: 'ok',
+        statement: { stmt: m, totalDueCents: 30000, payDate: `${m}-08` },
+        cardApi: true,
+      },
+      {
+        date: `${m}-22`,
+        amountCents: 12000,
+        status: 'diverge',
+        statement: { stmt: m, totalDueCents: 12500, payDate: `${m}-22` },
+        cardApi: false,
+      },
       { date: `${m}-28`, amountCents: 4000, status: 'semExtrato', statement: null, cardApi: null },
     ],
     outside: { n: 3, totalCents: 21000 },
@@ -186,8 +198,7 @@ createServer((req, res) => {
       return send(res, 401, { error: { code: 'auth', message: 'unauthorized' } });
     if (url.pathname === '/api/me')
       return send(res, 200, { ok: true, device: { id: 'd1', name: 'Celular de teste', scope: 'admin' } });
-    if (url.pathname === '/api/bank/link')
-      return send(res, 200, { ok: true, configured: true, items: bankLinks });
+    if (url.pathname === '/api/bank/link') return send(res, 200, { ok: true, configured: true, items: bankLinks });
     if (url.pathname === '/api/bank/months') return send(res, 200, { ok: true, items: bankMonths });
     if (url.pathname.startsWith('/api/bank/months/'))
       return send(res, 200, bankMonthDetail(url.pathname.split('/').pop()));
@@ -204,8 +215,7 @@ createServer((req, res) => {
       ];
       return send(res, 200, { ok: true, url: '/gastos/visao' });
     }
-    if (url.pathname === '/api/status')
-      return send(res, 200, { ok: true, meta: {} });
+    if (url.pathname === '/api/status') return send(res, 200, { ok: true, meta: {} });
     if (url.pathname === '/api/reports/expenses') {
       const month = url.searchParams.get('month') ?? expensesReport.month;
       return send(

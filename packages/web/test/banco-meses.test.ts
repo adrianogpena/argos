@@ -11,8 +11,7 @@ vi.mock('../src/lib/api.js', async (orig) => {
   const real = await orig<typeof import('../src/lib/api.js')>();
   return {
     ...real,
-    request: async (path: string) =>
-      path === '/api/bank/months' ? { ok: true, items: state.months } : state.detail,
+    request: async (path: string) => (path === '/api/bank/months' ? { ok: true, items: state.months } : state.detail),
   };
 });
 
@@ -49,7 +48,9 @@ describe('Banco › meses (lógica)', () => {
   it('pagamento do cartão', () => {
     const p = { date: '2026-10-01', amountCents: 1, status: 'diverge', statement: null, cardApi: false } as const;
     expect(cardPaymentLabel(p)).toContain('outro valor');
-    expect(cardPaymentLabel({ ...p, status: 'semExtrato', cardApi: null })).toBe('extrato do cartão ainda não importado');
+    expect(cardPaymentLabel({ ...p, status: 'semExtrato', cardApi: null })).toBe(
+      'extrato do cartão ainda não importado',
+    );
   });
 });
 
@@ -78,7 +79,9 @@ describe('Gastos › Banco › meses', () => {
           onlyPdf: [],
           ok: false,
         },
-        cardPayments: [{ date: '2026-10-08', amountCents: 30000, status: 'semExtrato', statement: null, cardApi: null }],
+        cardPayments: [
+          { date: '2026-10-08', amountCents: 30000, status: 'semExtrato', statement: null, cardApi: null },
+        ],
         outside: { n: 1, totalCents: 20000 },
         outsideGroups: [{ key: 'renda', n: 1, totalCents: 20000, example: 'Renda Exemplo' }],
       },

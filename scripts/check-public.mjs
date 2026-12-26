@@ -17,6 +17,8 @@ const FAKE_NIF = new Set([
   '025600000',
   '273840846',
 ]);
+// IBANs fictícios usados nos testes; só estes valores exatos passam.
+const FAKE_IBAN = new Set(['PT50000000000000000001234', 'PT50000000000000000005678', 'PT50000000000000000009999']);
 // Código de terceiros minificado (OCR) e o próprio verificador (os casos do self-test são de propósito).
 const SKIPPED = ['packages/web/public/ocr/', 'packages/web/dist/', 'scripts/check-public.mjs'];
 const FAKE_MAIL = /@example\.(com|org)$/i;
@@ -25,8 +27,9 @@ const RULES = [
   {
     name: 'IBAN',
     test: (l) =>
-      /\bPT50\d{21}\b/.test(l) ||
-      [...l.matchAll(/\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g)].some((m) => (m[0].match(/\d/g) ?? []).length >= 12),
+      [...l.matchAll(/\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g)].some(
+        (m) => !FAKE_IBAN.has(m[0]) && (m[0].match(/\d/g) ?? []).length >= 12,
+      ),
   },
   {
     name: 'e-mail',
@@ -68,6 +71,8 @@ export function isWatched(path) {
 function selfTest() {
   const cases = [
     [`PT50${'0'.repeat(21)}`, true],
+    ['PT50000000000000000001234', false],
+    ['PT50000000000000000001235', true],
     ['alguem@gmail.com', true],
     ['alguem@example.com', false],
     [`ag2_${'a'.repeat(24)}`, true],

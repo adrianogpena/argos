@@ -50,11 +50,7 @@ export const flushQueue = async (send: Send = defaultSend): Promise<FlushResult>
       await send(op);
       sent++;
     } catch (e) {
-      if (
-        e instanceof ApiError &&
-        (e.kind === 'network' || e.kind === 'server' || e.kind === 'rate_limited')
-      )
-        break;
+      if (e instanceof ApiError && (e.kind === 'network' || e.kind === 'server' || e.kind === 'rate_limited')) break;
       dropped.push({ op, kind: e instanceof ApiError ? e.kind : 'server' });
     }
   }
