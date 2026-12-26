@@ -13,7 +13,7 @@ Painel pessoal (PWA em Svelte 5, `packages/web`) sobre o Worker `argos-api` e o 
 | Cartão (previsão das parcelas, data de quitação, plano) | `Cartao.svelte`, `cartao/` | `card` | `docs/gastos.md` |
 | Saúde (peso, altura, exames de laboratório) | `Saude.svelte`, `saude/` | `health` | `docs/historico/aceite-f7.md` |
 | Faturas (QR fiscal, itens do talão por OCR local, aba Mercado) | `Faturas.svelte`, `faturas/` | `documents` | `docs/faturas.md`, `docs/historico/aceite-f6.md` |
-| Leitura (mangá, manhwa, manhua e novels; só no banco, sem tela; o Claude lê pelas MCP `reading_list` e `reading_detail`) | – | `reading` | `docs/leitura.md` |
+| Leitura (mangá, manhwa, manhua e novels; só no banco, sem tela; o Claude lê pelas MCP `reading_list` e `reading_detail`; o MangaUpdates complementa via `reading_mu_sync`, `reading_link` e o Cron) | – | `reading` | `docs/leitura.md` |
 | Aparelhos e pareamento | `Devices.svelte`, `Pair.svelte` | `base` | `CLAUDE.md` |
 
 Nome: **Argos** (o gigante de cem olhos).

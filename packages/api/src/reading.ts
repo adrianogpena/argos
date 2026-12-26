@@ -5,6 +5,7 @@ import {
   type AniListActivity,
   type AniListEntry,
   activityFromAniList,
+  chaptersBehind,
   distinctChapters,
   fromAniList,
   isReadActivity,
@@ -17,6 +18,7 @@ import { z } from 'zod';
 import type { D1, Stmt } from './d1.js';
 import { type ImportPlan, runPlan } from './import.js';
 import { all } from './modules.js';
+import { type MuRow, toMu } from './reading-mu.js';
 import type { Tool } from './tools.js';
 import { audit } from './write.js';
 
@@ -580,19 +582,21 @@ const KIND = z.enum(['manga', 'manhwa', 'manhua', 'novel']);
 export const readingListTool = (): Tool => ({
   name: 'reading_list',
   description:
-    'Lista as leituras guardadas (mangá, manhwa, manhua, novels) com status, progresso, progressRatio (progresso ÷ total de capítulos; null sem total), nota (décimos: 75 = 7,5), datas e favorito, para analisar o perfil de leitor e recomendar obras novas. Filtros opcionais por status, tipo, gênero e tag (nomes do AniList, em inglês); minRank é a relevância mínima da tag (0 a 100). lastReadAt é a última leitura no histórico do AniList (mais confiável que activityAt, que muda com qualquer edição). Com recentDays vêm só as obras lidas nesse período, da mais lida para a menos lida, com recentChapters (capítulos distintos) e recentReadDays (dias com leitura). A ficha completa de uma obra vem de reading_detail.',
+    'Lista as leituras guardadas (mangá, manhwa, manhua, novels) com status, progresso, progressRatio (progresso ÷ total de capítulos; null sem total), nota (décimos: 75 = 7,5), datas e favorito, para analisar o perfil de leitor e recomendar obras novas. Filtros opcionais por status, tipo, gênero e tag (nomes do AniList, em inglês); minRank é a relevância mínima da tag (0 a 100). lastReadAt é a última leitura no histórico do AniList (mais confiável que activityAt, que muda com qualquer edição). O progresso e o status vêm do AniList (é onde o dono atualiza o que lê). Do MangaUpdates vêm latestChapter (último capítulo traduzido), chaptersBehind (quantos saíram depois do progresso; a numeração pode divergir em obras com temporadas), muRating (0 a 10) e muUrl (cite o MangaUpdates com o link); category filtra pelas categorias de lá, em inglês. Com recentDays vêm só as obras lidas nesse período, da mais lida para a menos lida, com recentChapters (capítulos distintos) e recentReadDays (dias com leitura). A ficha completa de uma obra vem de reading_detail.',
   schema: z.object({
     status: STATUS.optional(),
     kind: KIND.optional(),
     genre: z.string().max(60).optional(),
     tag: z.string().max(80).optional(),
+    category: z.string().max(80).optional(),
     minRank: z.number().int().min(0).max(100).default(0),
     recentDays: z.number().int().min(1).max(3650).optional(),
     limit: z.number().int().min(1).max(500).default(300),
   }),
   readOnly: true,
   run: async (args, { db, now }) => {
-    const { status, kind, genre, tag, minRank, recentDays, limit } = args as {
+    const { status, kind, genre, tag, category, minRank, recentDays, limit } = args as {
+      category?: string;
       status?: string;
       kind?: string;
       genre?: string;
@@ -617,13 +621,34 @@ export const readingListTool = (): Tool => ({
         tag,
         minRank,
       );
+    if (category)
+      add(
+        `${inMedia} (SELECT u.media_id FROM reading_mu u, json_each(u.categories) c WHERE json_extract(c.value, '$.name') = ? COLLATE NOCASE)`,
+        category,
+      );
     const rows = await all<Row>(
       db,
       `SELECT ${COLS} FROM reading_items ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY activity_at DESC, title`,
       ...binds,
     );
     const ever = await readsByMedia(db, '');
-    const items = rows.map(toReading).map((r) => ({ ...r, lastReadAt: ever.get(r.mediaId ?? -1)?.lastReadAt ?? null }));
+    const mu = new Map(
+      (await all<MuRow>(db, 'SELECT media_id, url, latest_chapter, rating FROM reading_mu')).map((m) => [
+        m.media_id,
+        m,
+      ]),
+    );
+    const items = rows.map(toReading).map((r) => {
+      const m = mu.get(r.mediaId ?? -1);
+      return {
+        ...r,
+        lastReadAt: ever.get(r.mediaId ?? -1)?.lastReadAt ?? null,
+        latestChapter: m?.latest_chapter ?? null,
+        chaptersBehind: r.status === 'completed' ? null : chaptersBehind(m?.latest_chapter ?? null, r.progress),
+        muRating: m?.rating ?? null,
+        muUrl: m?.url ?? null,
+      };
+    });
     if (!recentDays) return { ok: true, items: items.slice(0, limit) };
     const recent = await readsByMedia(db, new Date(now() - recentDays * 86_400_000).toISOString());
     return {
@@ -642,7 +667,7 @@ export const readingListTool = (): Tool => ({
 export const readingDetailTool = (): Tool => ({
   name: 'reading_detail',
   description:
-    'Ficha completa de até 20 leituras, pelo mediaId que reading_list devolve: a entrada do dono, a obra (descrição, sinônimos, formato, origem, médias, popularidade, datas), gêneros, tags (categoria, rank, spoiler), equipe, relações e recomendações do AniList.',
+    'Ficha completa de até 20 leituras, pelo mediaId que reading_list devolve: a entrada do dono, a obra (descrição, sinônimos, formato, origem, médias, popularidade, datas), gêneros, tags (categoria, rank, spoiler), equipe, relações e recomendações do AniList; em mangaupdates, a ficha complementar de lá (último capítulo, nota, categorias com votos, recomendações; cite com o link).',
   schema: z.object({ mediaIds: z.array(z.number().int()).min(1).max(20) }),
   readOnly: true,
   run: async (args, { db }) => {
@@ -679,6 +704,7 @@ export const readingDetailTool = (): Tool => ({
       `SELECT media_id, relation, other_id, title, type, format, rating FROM reading_media_links WHERE media_id ${IN} ORDER BY relation, rating DESC`,
       ids,
     );
+    const mu = await all<MuRow>(db, `SELECT * FROM reading_mu WHERE media_id ${IN}`, ids);
     const of = (xs: Child[], id: number | null) =>
       xs.filter((x) => x.media_id === id).map(({ media_id: _m, ...x }) => x);
     return {
@@ -690,6 +716,7 @@ export const readingDetailTool = (): Tool => ({
         tags: of(tags, entry.mediaId),
         staff: of(staff, entry.mediaId),
         links: of(links, entry.mediaId),
+        mangaupdates: mu.filter((m) => m.media_id === entry.mediaId).map(toMu)[0] ?? null,
       })),
     };
   },

@@ -34,7 +34,7 @@ O repositório e o site são **públicos**. Portanto:
 TypeScript em monorepo npm (`packages/*`, escopo `@argos/*`):
 
 - `core`: lógica pura por área (`base`, `transport`, `car`, `health`, `money`, `card`, `home`, `documents`), um subpath por área em `src/<área>/index.ts`; sem `src/index.ts` central. Valores em **centavos inteiros** (`amountCents`, `priceMilli`, `balanceCents`).
-- `db`: esquema e migrações do D1. `api`: rotas (Hono) e ferramentas MCP. `worker`: o Worker `argos-api` (Cron diário 06:30 UTC: aviso do Metro, preço do gasóleo, backup semanal para o R2 `argos-backup`, retenção da auditoria).
+- `db`: esquema e migrações do D1. `api`: rotas (Hono) e ferramentas MCP. `worker`: o Worker `argos-api` (Cron diário 06:30 UTC: aviso do Metro, preço do gasóleo, complemento do MangaUpdates, backup semanal para o R2 `argos-backup`, retenção da auditoria).
 - `web`: PWA em Svelte 5 + Vite, sem SvelteKit. Proibido `{@html}`, `innerHTML` e `style="..."` estático (CSP); o teste `no-html-injection` garante. Rotas leem `router.params`, sem props. `node packages/web/dev/mock-server.mjs` sobe dados fictícios (código de pareamento ABCD2345).
 - `cli` (`npm run argos -- ...`): `device pair`, `link-receipts`, `unir scan|push`, `export`..
 - `functions/` (Pages Function) repassa `/api` para o Worker.

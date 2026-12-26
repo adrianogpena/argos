@@ -21,6 +21,15 @@ Vale a mesma regra número um: nenhum dado pessoal real aqui (nem o nome de usu�
 - **Mais lidos no período**: `reading_list` com `recentDays` ordena por capítulos distintos lidos.
 - `source`: `anilist` (importado) ou `manual`.
 
+## MangaUpdates (complemento)
+
+O AniList é a fonte do que o dono lê (status, progresso, datas). O MangaUpdates só acrescenta informação para os perfis e as recomendações, na tabela `reading_mu` (migração `0011`): último capítulo traduzido, andamento, edição em inglês, nota, gêneros, categorias com votos e recomendações. Nada dele altera `reading_items`.
+
+- **Ligação**: busca pelo título e confirma por mesmo tipo, título igual (ou associado) e ano (±1) ou autor em comum (`muConfirms`). Sem confirmação fica `doubt` (com candidatos) ou `none`; `reading_link` liga à mão.
+- **Atualização**: job `reading-mu` do Cron, um lote pequeno por dia (obras ligadas revistas a cada 7 dias, as demais a cada 30). Para encher de uma vez, repetir `reading_mu_sync` até `remaining` zerar.
+- **`chaptersBehind`**: último traduzido menos o progresso. A numeração pode divergir do AniList (temporadas que recomeçam do 1).
+- **Regras da API**: User-Agent com o nome do app, cerca de 2 buscas por segundo, citar o MangaUpdates com link; nada de copiar a base em massa nem usar os dados para treinar IA.
+
 ## Atualizar a lista
 
 O AniList recusa (403) as buscas feitas pelo Worker, então a lista é baixada no navegador do dono e enviada pelo CLI:
