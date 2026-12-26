@@ -26,6 +26,12 @@ export const MU_MAX_REQUESTS = 20;
 /** Buscas permitidas: cerca de 2 por segundo. */
 const PAUSE_MS = 600;
 const DETAIL_TRIES = 3;
+/** Títulos buscados (romanizado, inglês, original): a busca pelo romanizado sozinho perde muitas fichas. */
+const SEARCH_TITLES = 3;
+/** Fichas novas abertas por título depois do primeiro. */
+const EXTRA_TRIES = 2;
+/** Pior caso de pedidos para uma obra nunca ligada. */
+const MAX_PER_WORK = SEARCH_TITLES + DETAIL_TRIES + (SEARCH_TITLES - 1) * EXTRA_TRIES;
 const DAY = 86_400_000;
 /** De quantos em quantos dias rever uma obra ligada e uma que não foi achada. */
 const LINKED_DAYS = 7;
@@ -171,11 +177,19 @@ export const syncMu = async (db: D1, o: MuOptions, deviceId: string | null) => {
   };
   const find = async (w: Work): Promise<Result> => {
     const base = { mediaId: w.mediaId, title: w.title };
-    const found = await ask<{ results: MuSearchHit[] }>('search', { search: w.titles[0], perpage: 10 });
-    const hits = muCandidates(w, found.results);
-    for (const h of hits.slice(0, DETAIL_TRIES)) {
-      const s = await ask<MuSeries>(String(h.record.series_id));
-      if (muConfirms(w, s)) return { ...base, match: 'auto', data: muData(s), candidates: null };
+    const results: MuSearchHit[] = [];
+    const tried = new Set<number>();
+    let hits: MuSearchHit[] = [];
+    for (const [i, title] of [...new Set(w.titles)].slice(0, SEARCH_TITLES).entries()) {
+      const found = await ask<{ results: MuSearchHit[] }>('search', { search: title, perpage: 10 });
+      results.push(...found.results);
+      hits = [...new Map(muCandidates(w, results).map((h) => [h.record.series_id, h])).values()];
+      const fresh = hits.filter((h) => !tried.has(h.record.series_id));
+      for (const h of fresh.slice(0, i ? EXTRA_TRIES : DETAIL_TRIES)) {
+        tried.add(h.record.series_id);
+        const s = await ask<MuSeries>(String(h.record.series_id));
+        if (muConfirms(w, s)) return { ...base, match: 'auto', data: muData(s), candidates: null };
+      }
     }
     const candidates = hits.slice(0, 5).map(({ record: r }) => ({
       id: r.series_id,
@@ -192,7 +206,7 @@ export const syncMu = async (db: D1, o: MuOptions, deviceId: string | null) => {
   let stopped: string | null = null;
   let done = 0;
   for (const w of due) {
-    if (used + (w.muId ? 1 : 1 + DETAIL_TRIES) > max) break;
+    if (used + (w.muId ? 1 : MAX_PER_WORK) > max) break;
     done++;
     try {
       results.push(
@@ -294,7 +308,7 @@ export const muTools = (fetcher: () => MuFetch): Tool[] => [
     description:
       'Completa as obras com o MangaUpdates (último capítulo traduzido, nota, categorias e recomendações), um lote por vez: primeiro as nunca consultadas, depois as desatualizadas. Não altera a lista do AniList. As duvidosas voltam com candidatos para reading_link. counts.remaining diz quantas faltam: repita até zerar. O Cron diário já faz um lote por dia. Por padrão só simula (apply:false); apply:true grava (só em modo live).',
     schema: z.object({
-      maxRequests: z.number().int().min(4).max(40).default(MU_MAX_REQUESTS),
+      maxRequests: z.number().int().min(10).max(40).default(MU_MAX_REQUESTS),
       apply: z.boolean().default(false),
     }),
     readOnly: false,

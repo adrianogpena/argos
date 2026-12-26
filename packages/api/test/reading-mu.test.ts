@@ -6,14 +6,14 @@ import { harness } from './helpers.js';
 
 const NOW = Date.UTC(2026, 11, 7);
 
-const entry = (id: number, status: string, title: string) => ({
+const entry = (id: number, status: string, title: string, native?: string) => ({
   status,
   progress: 5,
   media: {
     id,
     format: 'MANGA',
     countryOfOrigin: 'JP',
-    title: { romaji: title },
+    title: { romaji: title, native },
     startDate: { year: 2018 },
     genres: [],
     tags: [],
@@ -46,7 +46,10 @@ const setup = async () => {
   await h.req('/api/import/reading', {
     method: 'POST',
     token,
-    body: { entries: [entry(1, 'CURRENT', 'Obra Um'), entry(2, 'COMPLETED', 'Obra Dois')], dryRun: false },
+    body: {
+      entries: [entry(1, 'CURRENT', 'Obra Um'), entry(2, 'COMPLETED', 'Obra Dois', 'Obra Original')],
+      dryRun: false,
+    },
   });
   const db = d1(h.d);
   const ctx = { db, now: () => NOW, deviceId: 'x' };
@@ -68,6 +71,19 @@ describe('syncMu', () => {
     expect(fetch.mock.calls[0]?.[1].headers['user-agent']).toContain('Argos/');
     expect((await s.run(fetch)).counts).toMatchObject({ requests: 0, remaining: 0 });
     expect((await s.run(fetch, true, NOW + 8 * 86_400_000)).counts).toMatchObject({ requests: 1, linked: 1 });
+  });
+
+  it('liga pelo título original quando o romanizado não acha', async () => {
+    const s = await setup();
+    const fetch: MuFetch = async (url, init) => {
+      if (!url.endsWith('/search')) return reply({ ...series, series_id: 901, title: 'Obra Original' });
+      const { search } = JSON.parse(init.body ?? '{}') as { search: string };
+      const record = { series_id: 901, title: 'Obra Original', type: 'Manga' };
+      return reply({ results: search === 'Obra Original' ? [{ record }] : [] });
+    };
+    expect((await s.run(fetch, false)).items).toContainEqual(
+      expect.objectContaining({ mediaId: 2, match: 'auto', found: 'Obra Original' }),
+    );
   });
 
   it('para no 429 sem gravar', async () => {
