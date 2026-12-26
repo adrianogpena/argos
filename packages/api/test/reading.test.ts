@@ -73,33 +73,30 @@ describe('reading_sync', () => {
   });
 });
 
-describe('/api/reading/items', () => {
-  it('cria à mão, lista e edita com rev', async () => {
+describe('reading_list', () => {
+  it('lista e filtra por status e tipo', async () => {
     const h = harness();
-    const { token } = await h.addDevice('app');
-    const made = await h.req('/api/reading/items', {
+    const { token } = await h.addDevice('cli');
+    await h.req('/api/import/reading', {
       method: 'POST',
       token,
-      body: { title: 'Novel Exemplo', kind: 'novel', status: 'reading', progress: 3 },
+      body: { entries: [entry(1, 'CURRENT'), entry(2, 'DROPPED')], dryRun: false },
     });
-    expect(made.status).toBe(201);
-    const { id } = (await made.json()) as { id: string };
-    const list = (await (await h.req('/api/reading/items', { token })).json()) as {
-      items: { id: string; source: string; kind: string }[];
+    const { token: mcp } = await h.addDevice('mcp');
+    const call = async (args: object) => {
+      const r = await h.req('/mcp', {
+        method: 'POST',
+        token: mcp,
+        body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'reading_list', arguments: args } },
+      });
+      const j = (await r.json()) as { result: { content: { text: string }[] } };
+      return JSON.parse(j.result.content[0]?.text ?? '{}') as {
+        items: { title: string; status: string; score: number }[];
+      };
     };
-    expect(list.items).toMatchObject([{ id, source: 'manual', kind: 'novel' }]);
-    const up = await h.req(`/api/reading/items/${id}`, { method: 'PATCH', token, body: { progress: 4, rev: 1 } });
-    expect(up.status).toBe(200);
-    const stale = await h.req(`/api/reading/items/${id}`, { method: 'PATCH', token, body: { progress: 5, rev: 1 } });
-    expect(stale.status).toBe(409);
-  });
-
-  it('recusa status e link inválidos', async () => {
-    const h = harness();
-    const { token } = await h.addDevice('app');
-    const bad = (body: object) => h.req('/api/reading/items', { method: 'POST', token, body });
-    expect((await bad({ title: 'X', kind: 'novel', status: 'lendo' })).status).toBe(400);
-    expect((await bad({ title: 'X', kind: 'novel', status: 'reading', url: 'javascript:alert(1)' })).status).toBe(400);
+    expect((await call({})).items).toHaveLength(2);
+    expect((await call({ status: 'dropped' })).items).toMatchObject([{ title: 'Obra 2', score: 80 }]);
+    expect((await call({ kind: 'novel' })).items).toHaveLength(0);
   });
 });
 

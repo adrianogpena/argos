@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type AniListEntry,
-  countByKind,
-  countByStatus,
-  filterItems,
-  fromAniList,
-  kindOf,
-  progressText,
-  STATUSES,
-  scoreText,
-  sortItems,
-} from '../../src/reading/index.js';
+import { type AniListEntry, fromAniList, kindOf } from '../../src/reading/index.js';
 
 const entry = (over: Partial<AniListEntry> = {}, media: Partial<AniListEntry['media']> = {}): AniListEntry => ({
   status: 'CURRENT',
@@ -59,44 +48,5 @@ describe('fromAniList', () => {
   it('descarta status desconhecido ou sem título', () => {
     expect(fromAniList(entry({ status: 'OUTRO' }))).toBeNull();
     expect(fromAniList(entry({}, { title: {} }))).toBeNull();
-  });
-});
-
-describe('filtros e contagens', () => {
-  const items = [
-    { title: 'Árvore Alta', status: 'reading', kind: 'manhwa', activityAt: '2026-01-02T00:00:00Z' },
-    { title: 'Beta', status: 'dropped', kind: 'manga', activityAt: null },
-    { title: 'Alfa', status: 'reading', kind: 'novel', activityAt: null },
-  ] as const;
-  const list = [...items] as unknown as Parameters<typeof filterItems>[0];
-
-  it('busca ignora acento e caixa', () => {
-    expect(filterItems(list, { query: 'arvore' })).toHaveLength(1);
-    expect(filterItems(list, { status: 'reading', kind: 'novel' })).toHaveLength(1);
-  });
-
-  it('todos os status aparecem, mesmo zerados', () => {
-    const c = countByStatus(list);
-    expect(Object.keys(c)).toEqual([...STATUSES]);
-    expect(c).toMatchObject({ reading: 2, dropped: 1, planning: 0 });
-    expect(countByKind(list, { status: 'reading' })).toMatchObject({ manhwa: 1, novel: 1, manga: 0 });
-  });
-
-  it('ordena por atividade e depois por título', () => {
-    expect(sortItems(list as unknown as Parameters<typeof sortItems>[0]).map((i) => i.title)).toEqual([
-      'Árvore Alta',
-      'Alfa',
-      'Beta',
-    ]);
-  });
-});
-
-describe('texto', () => {
-  it('nota e progresso', () => {
-    expect(scoreText(75)).toBe('7,5');
-    expect(scoreText(80)).toBe('8');
-    expect(scoreText(null)).toBe('');
-    expect(progressText({ progress: 3, totalChapters: null })).toBe('cap. 3');
-    expect(progressText({ progress: 3, totalChapters: 10 })).toBe('cap. 3/10');
   });
 });

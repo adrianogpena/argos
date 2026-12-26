@@ -105,44 +105,6 @@ const ENTITIES: Entity[] = [
     }),
     cols: { name: 'name', kind: 'kind', species: 'species', sex: 'sex', birth: 'birth', notes: 'notes' },
   },
-  {
-    path: '/api/reading/items',
-    table: 'reading_items',
-    audit: 'reading_item',
-    schema: z.object({
-      title: z.string().min(1).max(200),
-      kind: z.enum(['manga', 'manhwa', 'manhua', 'novel']),
-      status: z.enum(['reading', 'planning', 'completed', 'rereading', 'paused', 'dropped']),
-      progress: z.number().int().min(0).max(100000).default(0),
-      volumes: opt(z.number().int().min(0).max(10000)),
-      totalChapters: opt(z.number().int().min(0).max(100000)),
-      totalVolumes: opt(z.number().int().min(0).max(10000)),
-      score: opt(z.number().int().min(0).max(100)),
-      started: opt(isoDate),
-      completed: opt(isoDate),
-      url: opt(
-        z
-          .string()
-          .max(300)
-          .regex(/^https:\/\//, 'https'),
-      ),
-      notes: opt(text(300)),
-    }),
-    cols: {
-      title: 'title',
-      kind: 'kind',
-      status: 'status',
-      progress: 'progress',
-      volumes: 'volumes',
-      totalChapters: 'total_chapters',
-      totalVolumes: 'total_volumes',
-      score: 'score',
-      started: 'started',
-      completed: 'completed',
-      url: 'url',
-      notes: 'notes',
-    },
-  },
 ];
 
 const body = async (c: Context): Promise<unknown> => {

@@ -37,13 +37,6 @@ export interface ReadingRecord {
   activityAt: string | null;
 }
 
-export interface ReadingItem extends ReadingRecord {
-  id: string;
-  rev: number;
-  source: 'anilist' | 'manual';
-  notes: string;
-}
-
 export interface AniListEntry {
   status: string;
   score?: number | null;
@@ -111,50 +104,4 @@ export const fromAniList = (e: AniListEntry): { sourceId: string; record: Readin
       activityAt: e.updatedAt ? new Date(e.updatedAt * 1000).toISOString() : null,
     },
   };
-};
-
-export const scoreText = (score: number | null): string =>
-  score == null ? '' : (score / 10).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
-
-export const progressText = (i: Pick<ReadingRecord, 'progress' | 'totalChapters'>): string =>
-  i.totalChapters ? `cap. ${i.progress}/${i.totalChapters}` : `cap. ${i.progress}`;
-
-export interface Filter {
-  status?: Status | undefined;
-  kind?: Kind | undefined;
-  query?: string | undefined;
-}
-
-const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
-export const filterItems = <T extends Pick<ReadingRecord, 'title' | 'status' | 'kind'>>(items: T[], f: Filter): T[] => {
-  const q = fold(f.query?.trim() ?? '');
-  return items.filter(
-    (i) => (!f.status || i.status === f.status) && (!f.kind || i.kind === f.kind) && (!q || fold(i.title).includes(q)),
-  );
-};
-
-/** Mais recente primeiro (atividade no AniList ou edição); empate por título. */
-export const sortItems = <T extends Pick<ReadingRecord, 'title' | 'activityAt'>>(items: T[]): T[] =>
-  [...items].sort(
-    (a, b) => (b.activityAt ?? '').localeCompare(a.activityAt ?? '') || a.title.localeCompare(b.title, 'pt-BR'),
-  );
-
-/** Contagem por status (todos os status aparecem, mesmo com zero) respeitando o filtro de tipo e a busca. */
-export const countByStatus = <T extends Pick<ReadingRecord, 'title' | 'status' | 'kind'>>(
-  items: T[],
-  f: Omit<Filter, 'status'> = {},
-): Record<Status, number> => {
-  const out = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<Status, number>;
-  for (const i of filterItems(items, f)) out[i.status]++;
-  return out;
-};
-
-export const countByKind = <T extends Pick<ReadingRecord, 'title' | 'status' | 'kind'>>(
-  items: T[],
-  f: Omit<Filter, 'kind'> = {},
-): Record<Kind, number> => {
-  const out = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<Kind, number>;
-  for (const i of filterItems(items, f)) out[i.kind]++;
-  return out;
 };

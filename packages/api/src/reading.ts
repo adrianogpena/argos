@@ -1,11 +1,9 @@
 import { type AniListEntry, fromAniList, type ReadingRecord } from '@argos/core/reading';
-import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { D1, Stmt } from './d1.js';
 import { type ImportPlan, runPlan } from './import.js';
 import { all } from './modules.js';
 import type { Tool } from './tools.js';
-import type { AppEnv } from './types.js';
 import { audit } from './write.js';
 
 type Row = {
@@ -51,14 +49,6 @@ export const toReading = (r: Row) => ({
   notes: r.notes ?? '',
   activityAt: r.activity_at,
 });
-
-export const readingRoutes = (app: Hono<AppEnv>): void => {
-  app.get('/api/reading/items', async (c) => {
-    c.header('cache-control', 'no-store');
-    const rows = await all<Row>(c.env.DB, `SELECT ${COLS} FROM reading_items ORDER BY activity_at DESC, title, id`);
-    return c.json({ ok: true, items: rows.map(toReading) });
-  });
-};
 
 /* ---------- Sincronização com o AniList ---------- */
 
@@ -246,3 +236,26 @@ export const readingTools = (fetcher: () => Fetcher): Tool[] => [
     },
   },
 ];
+
+export const readingListTool = (): Tool => ({
+  name: 'reading_list',
+  description:
+    'Lista as leituras guardadas (mangá, manhwa, manhua, novels) com status, progresso, nota (décimos: 75 = 7,5) e datas, para analisar o perfil de leitor e recomendar obras novas. Filtros opcionais por status e tipo.',
+  schema: z.object({
+    status: z.enum(['reading', 'planning', 'completed', 'rereading', 'paused', 'dropped']).optional(),
+    kind: z.enum(['manga', 'manhwa', 'manhua', 'novel']).optional(),
+    limit: z.number().int().min(1).max(500).default(300),
+  }),
+  readOnly: true,
+  run: async (args, { db }) => {
+    const { status, kind, limit } = args as { status?: string; kind?: string; limit: number };
+    const where = [status ? 'status = ?' : '', kind ? 'kind = ?' : ''].filter(Boolean).join(' AND ');
+    const rows = await all<Row>(
+      db,
+      `SELECT ${COLS} FROM reading_items ${where ? `WHERE ${where}` : ''} ORDER BY activity_at DESC, title LIMIT ?`,
+      ...[status, kind].filter(Boolean),
+      limit,
+    );
+    return { ok: true, items: rows.map(toReading) };
+  },
+});

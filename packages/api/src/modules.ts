@@ -7,7 +7,6 @@ import type { Hono } from 'hono';
 import type { D1 } from './d1.js';
 import { err } from './errors.js';
 import { monthParam, pageParams } from './page.js';
-import { readingRoutes } from './reading.js';
 import type { AppEnv } from './types.js';
 
 const json = <T>(s: string | null): T | null => {
@@ -574,5 +573,4 @@ export const moduleRoutes = (app: Hono<AppEnv>): void => {
   carRoutes(app);
   healthRoutes(app);
   faturaRoutes(app);
-  readingRoutes(app);
 };

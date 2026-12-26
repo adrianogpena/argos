@@ -102,6 +102,7 @@ describe('/mcp: protocolo e acesso', () => {
       'health_import_exam',
       'health_list',
       'income_rebuild',
+      'reading_list',
       'reading_sync',
       'receipts_compare',
       'receipts_import',
