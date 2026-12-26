@@ -102,3 +102,27 @@ describe('/api/reading/items', () => {
     expect((await bad({ title: 'X', kind: 'novel', status: 'reading', url: 'javascript:alert(1)' })).status).toBe(400);
   });
 });
+
+describe('POST /api/import/reading', () => {
+  it('simula, grava e repete sem mudar nada', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('cli');
+    const entries = [entry(1, 'CURRENT'), entry(2, 'PLANNING')];
+    const post = (dryRun: boolean) =>
+      h.req('/api/import/reading', { method: 'POST', token, body: { entries, dryRun } });
+    const dry = (await (await post(true)).json()) as { counts: Record<string, number>; applied: boolean };
+    expect(dry).toMatchObject({ applied: false, counts: { new: 2 } });
+    expect(h.d.prepare('SELECT count(*) n FROM reading_items').get()?.n).toBe(0);
+    await post(false);
+    expect(h.d.prepare("SELECT count(*) n FROM reading_items WHERE status = 'planning'").get()?.n).toBe(1);
+    expect(((await (await post(false)).json()) as { counts: Record<string, number> }).counts).toMatchObject({
+      unchanged: 2,
+    });
+  });
+
+  it('recusa corpo sem entries', async () => {
+    const h = harness();
+    const { token } = await h.addDevice('cli');
+    expect((await h.req('/api/import/reading', { method: 'POST', token, body: { entries: [] } })).status).toBe(400);
+  });
+});

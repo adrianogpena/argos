@@ -1,7 +1,7 @@
 import type { Send } from './device.js';
 
 export const BATCH = 500;
-export const ROUTES = ['bank-lines', 'expenses', 'tolls', 'card', 'receipts', 'health-exam'] as const;
+export const ROUTES = ['bank-lines', 'expenses', 'tolls', 'card', 'receipts', 'health-exam', 'reading'] as const;
 export type Route = (typeof ROUTES)[number];
 
 type Body = Record<string, unknown>;
@@ -26,7 +26,7 @@ export const splitBodies = (route: Route, text: string): Body[] => {
   }
   const data: unknown = JSON.parse(text);
   const obj = asObject(data);
-  const key = route === 'bank-lines' ? 'lines' : route === 'expenses' ? 'entries' : 'rows';
+  const key = route === 'bank-lines' ? 'lines' : route === 'expenses' || route === 'reading' ? 'entries' : 'rows';
   const items = Array.isArray(data) ? data : obj[key];
   if (!Array.isArray(items) || !items.length) throw new Error(`arquivo sem a lista "${key}"`);
   const { [key]: _items, ...common } = obj;

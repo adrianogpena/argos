@@ -27,7 +27,7 @@ const flag = (flags: string[], name: string): string | undefined =>
 const USAGE = `uso: argos device pair --scope=mcp|cli|app|admin --name=Nome [--target=prod|ensaio]
      argos device code --scope=... --name=Nome   (só imprime o código de pareamento, para digitar no aparelho)
      argos device list|revoke <id> [--target=...]
-     argos push ${ROUTES.join('|')} <arquivo> [--apply] [--target=...]   (simula sem --apply; tolls = CSV da Via Verde em latin1)
+     argos push ${ROUTES.join('|')} <arquivo> [--apply] [--target=...]   (simula sem --apply; tolls = CSV da Via Verde em latin1; reading = {entries} da lista do AniList)
      argos link-receipts   [--apply]   (preenche fiscal_doc_id dos talões; simula sem --apply)
      argos unir scan [AAAA-MM-DD] [--out=arquivo] [--max=2600] [--parallel=8] [--min=0]   (lê os horários da UNIR, uns 2 000 pedidos, sem token; padrão ~/.argos/unir/stops.json; a Action usa --out=data/public/unir/net.json)
      argos unir push [--apply] [--from=arquivo] [--target=...]   (monta a rede a partir do scan e envia para unir_net; simula sem --apply)

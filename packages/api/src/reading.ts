@@ -78,7 +78,7 @@ export type Fetcher = (
 export const fetchAniList = async (user: string, fetcher: Fetcher): Promise<AniListEntry[]> => {
   const res = await fetcher(ANILIST_URL, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': 'argos-reading-sync/1.0' },
     body: JSON.stringify({ query: QUERY, variables: { u: user } }),
   });
   if (!res.ok) throw new Error(`AniList respondeu ${res.status}`);
@@ -144,14 +144,56 @@ const upsert = (db: D1, at: string, chunk: { sourceId: string; record: ReadingRe
     .bind(at, payload);
 };
 
+export const readingEntriesSchema = z.object({
+  entries: z
+    .array(
+      z.object({
+        status: z.string(),
+        score: z.number().nullish(),
+        progress: z.number().nullish(),
+        progressVolumes: z.number().nullish(),
+        repeat: z.number().nullish(),
+        updatedAt: z.number().nullish(),
+        startedAt: z
+          .object({ year: z.number().nullish(), month: z.number().nullish(), day: z.number().nullish() })
+          .nullish(),
+        completedAt: z
+          .object({ year: z.number().nullish(), month: z.number().nullish(), day: z.number().nullish() })
+          .nullish(),
+        media: z.object({
+          id: z.number().int(),
+          format: z.string().nullish(),
+          countryOfOrigin: z.string().nullish(),
+          chapters: z.number().nullish(),
+          volumes: z.number().nullish(),
+          siteUrl: z.string().nullish(),
+          title: z.object({
+            romaji: z.string().nullish(),
+            english: z.string().nullish(),
+            native: z.string().nullish(),
+          }),
+        }),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+
 export const planReadingSync = async (
   db: D1,
   a: { user: string },
   at: string,
   deviceId: string | null,
   fetcher: Fetcher,
+): Promise<ImportPlan & { stmts: Stmt[]; entity: string }> =>
+  planReadingEntries(db, await fetchAniList(a.user, fetcher), at, deviceId);
+
+export const planReadingEntries = async (
+  db: D1,
+  entries: AniListEntry[],
+  at: string,
+  deviceId: string | null,
 ): Promise<ImportPlan & { stmts: Stmt[]; entity: string }> => {
-  const entries = await fetchAniList(a.user, fetcher);
   const mapped = entries.map(fromAniList).filter((x): x is NonNullable<typeof x> => x !== null);
   const have = new Map(
     (await all<Row>(db, `SELECT ${COLS} FROM reading_items WHERE source = 'anilist'`)).map((r) => [r.source_id, r]),
