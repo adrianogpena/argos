@@ -615,6 +615,6 @@ export const importRoutes = (app: Hono<AppEnv>, now: Clock): void => {
   for (const g of Object.keys(GROUPS) as Group[]) route(g, rowsSchema, (db, a, at, dev) => planRows(db, g, a, at, dev));
   route('unir-net', unirNetSchema, planUnirNet);
   route('reading', readingEntriesSchema, (db, a, at, dev) =>
-    planReadingEntries(db, a.entries as AniListEntry[], at, dev),
+    planReadingEntries(db, a.entries as AniListEntry[], at, dev, a.ids),
   );
 };

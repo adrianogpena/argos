@@ -100,6 +100,122 @@ describe('reading_list', () => {
   });
 });
 
+const rich = (id: number, status: string, media: Record<string, unknown> = {}, over: Record<string, unknown> = {}) => {
+  const base = entry(id, status);
+  return {
+    ...base,
+    scoreRaw: 8,
+    private: true,
+    favourite: true,
+    createdAt: 1700000000,
+    customLists: { Exemplo: true, Outra: false },
+    advancedScores: { Arte: 0 },
+    startedAt: { year: 2024, month: 5 },
+    ...over,
+    media: {
+      ...base.media,
+      chapters: 20,
+      description: 'Descrição fictícia',
+      synonyms: ['Outro Nome'],
+      genres: ['Romance', 'Fantasy'],
+      popularity: 10,
+      tags: [
+        { id: 1, name: 'Isekai', category: 'Theme', rank: 90, isMediaSpoiler: false },
+        { id: 2, name: 'Tragedy', category: 'Theme', rank: 30, isMediaSpoiler: true },
+      ],
+      staff: { edges: [{ role: 'Story', node: { id: 7, name: { full: 'Autora Fictícia' } } }] },
+      relations: {
+        edges: [{ relationType: 'SEQUEL', node: { id: 50, type: 'MANGA', title: { romaji: 'Sequência' } } }],
+      },
+      recommendations: {
+        nodes: [{ rating: 5, mediaRecommendation: { id: 60, title: { romaji: 'Parecida' } } }, { rating: 1 }],
+      },
+      ...media,
+    },
+  };
+};
+
+describe('detalhes do AniList', () => {
+  const setup = async () => {
+    const h = harness();
+    const { token } = await h.addDevice('cli');
+    const { token: mcp } = await h.addDevice('mcp');
+    const push = async (entries: unknown[], extra: object = {}) =>
+      (await (
+        await h.req('/api/import/reading', { method: 'POST', token, body: { entries, dryRun: false, ...extra } })
+      ).json()) as { applied: boolean; counts: Record<string, number> };
+    const call = async (name: string, args: object) => {
+      const r = await h.req('/mcp', {
+        method: 'POST',
+        token: mcp,
+        body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+      });
+      const j = (await r.json()) as { result: { content: { text: string }[] } };
+      return JSON.parse(j.result.content[0]?.text ?? '{}') as { items: Record<string, unknown>[] };
+    };
+    const count = (table: string) => h.d.prepare(`SELECT count(*) n FROM ${table}`).get()?.n;
+    return { h, push, call, count };
+  };
+
+  it('grava a ficha completa e repetir não muda nada', async () => {
+    const { push, call } = await setup();
+    const entries = [rich(1, 'DROPPED'), rich(2, 'CURRENT')];
+    expect((await push(entries)).counts).toMatchObject({ new: 2, mediaChanged: 2, withoutDetails: 0 });
+    expect(await push(entries)).toMatchObject({ applied: false, counts: { unchanged: 2, mediaChanged: 0 } });
+    const [d] = (await call('reading_detail', { mediaIds: [1] })).items;
+    expect(d).toMatchObject({
+      entry: {
+        status: 'dropped',
+        progress: 5,
+        progressRatio: 0.25,
+        started: '2024-05',
+        private: 1,
+        favourite: 1,
+        customLists: '["Exemplo"]',
+        advancedScores: null,
+      },
+      media: { description: 'Descrição fictícia', synonyms: '["Outro Nome"]' },
+      genres: ['Fantasy', 'Romance'],
+      tags: [
+        { name: 'Isekai', rank: 90, spoiler: 0 },
+        { name: 'Tragedy', rank: 30, spoiler: 1 },
+      ],
+      staff: [{ name: 'Autora Fictícia', role: 'Story' }],
+      links: [
+        { relation: 'RECOMMENDATION', other_id: 60, rating: 5 },
+        { relation: 'SEQUEL', other_id: 50, title: 'Sequência' },
+      ],
+    });
+  });
+
+  it('refaz só o que mudou na obra e um arquivo básico não apaga a ficha', async () => {
+    const { h, push, count } = await setup();
+    await push([rich(1, 'CURRENT'), rich(2, 'CURRENT')]);
+    const tags = [{ id: 1, name: 'Isekai', category: 'Theme', rank: 95 }];
+    const r = await push([rich(1, 'CURRENT', { tags }), rich(2, 'CURRENT', { popularity: 11 })]);
+    expect(r.counts).toMatchObject({ unchanged: 2, mediaChanged: 2 });
+    expect(count('reading_media_tags')).toBe(3);
+    expect(h.d.prepare('SELECT rank FROM reading_media_tags WHERE media_id = 1').get()?.rank).toBe(95);
+    expect(h.d.prepare('SELECT popularity FROM reading_media WHERE id = 2').get()?.popularity).toBe(11);
+    expect((await push([entry(1, 'CURRENT')])).counts).toMatchObject({ withoutDetails: 1, mediaChanged: 0 });
+    expect(count('reading_media')).toBe(2);
+  });
+
+  it('missing usa os ids do arquivo inteiro', async () => {
+    const { push } = await setup();
+    await push([rich(1, 'CURRENT'), rich(2, 'CURRENT'), rich(3, 'CURRENT')]);
+    expect((await push([rich(1, 'CURRENT')], { ids: [1, 2] })).counts.missing).toBe(1);
+  });
+
+  it('filtra por tag, relevância e gênero', async () => {
+    const { push, call } = await setup();
+    await push([rich(1, 'CURRENT'), rich(2, 'CURRENT', { genres: ['Action'], tags: [] })]);
+    expect((await call('reading_list', { tag: 'isekai' })).items).toMatchObject([{ mediaId: 1 }]);
+    expect((await call('reading_list', { tag: 'Tragedy', minRank: 50 })).items).toHaveLength(0);
+    expect((await call('reading_list', { genre: 'Action', status: 'reading' })).items).toMatchObject([{ mediaId: 2 }]);
+  });
+});
+
 describe('POST /api/import/reading', () => {
   it('simula, grava e repete sem mudar nada', async () => {
     const h = harness();

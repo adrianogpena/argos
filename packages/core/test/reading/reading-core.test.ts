@@ -35,7 +35,7 @@ describe('fromAniList', () => {
       score: 75,
       progress: 12,
       started: '2025-03-09',
-      completed: null,
+      completed: '2025-04',
       kind: 'manga',
     });
   });

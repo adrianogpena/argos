@@ -1,0 +1,24 @@
+/** Consulta GraphQL da lista do AniList, em páginas (`$c` a partir de 1, até `hasNextChunk` ser falso). */
+export const ANILIST_QUERY = `query($u:String,$c:Int){
+  MediaListCollection(userName:$u,type:MANGA,chunk:$c,perChunk:50){
+    hasNextChunk
+    lists{entries{
+      status score(format:POINT_10_DECIMAL) scoreRaw:score progress progressVolumes repeat priority private notes
+      customLists advancedScores createdAt updatedAt startedAt{year month day} completedAt{year month day}
+      media{
+        id idMal format status(version:2) source(version:3) countryOfOrigin isAdult chapters volumes siteUrl
+        title{romaji english native} synonyms description(asHtml:false) genres
+        startDate{year month day} endDate{year month day}
+        averageScore meanScore popularity favourites trending
+        tags{id name description category rank isGeneralSpoiler isMediaSpoiler isAdult}
+        staff(perPage:25){edges{role node{id name{full}}}}
+        relations{edges{relationType(version:2) node{id type format title{romaji english native}}}}
+        recommendations(perPage:10,sort:RATING_DESC){nodes{rating mediaRecommendation{id type format title{romaji english native}}}}
+      }
+    }}
+  }
+}`;
+
+/** Favoritos (mangás e novels) do usuário, em páginas (`$p` a partir de 1). */
+export const ANILIST_FAVOURITES_QUERY =
+  'query($u:String,$p:Int){User(name:$u){favourites{manga(page:$p,perPage:25){pageInfo{hasNextPage} nodes{id}}}}}';

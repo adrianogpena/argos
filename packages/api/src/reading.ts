@@ -1,4 +1,13 @@
-import { type AniListEntry, fromAniList, type ReadingRecord } from '@argos/core/reading';
+import {
+  ANILIST_FAVOURITES_QUERY,
+  ANILIST_QUERY,
+  type AniListEntry,
+  fromAniList,
+  type MediaDetails,
+  type MediaRecord,
+  mediaFromAniList,
+  type ReadingRecord,
+} from '@argos/core/reading';
 import { z } from 'zod';
 import type { D1, Stmt } from './d1.js';
 import { type ImportPlan, runPlan } from './import.js';
@@ -25,13 +34,22 @@ type Row = {
   url: string | null;
   notes: string | null;
   activity_at: string | null;
+  score_raw: number | null;
+  private: number;
+  priority: number;
+  favourite: number;
+  listed_at: string | null;
+  custom_lists: string | null;
+  advanced_scores: string | null;
+  progress_ratio: number | null;
 };
 
 const COLS =
-  'id, rev, source, source_id, title, kind, status, progress, volumes, total_chapters, total_volumes, score, repeat, started, completed, url, notes, activity_at';
+  'id, rev, source, source_id, title, kind, status, progress, volumes, total_chapters, total_volumes, score, repeat, started, completed, url, notes, activity_at, score_raw, private, priority, favourite, listed_at, custom_lists, advanced_scores, progress_ratio';
 
 export const toReading = (r: Row) => ({
   id: r.id,
+  mediaId: r.source === 'anilist' ? Number(r.source_id) : null,
   rev: r.rev,
   source: r.source,
   title: r.title,
@@ -46,14 +64,21 @@ export const toReading = (r: Row) => ({
   started: r.started,
   completed: r.completed,
   url: r.url,
-  notes: r.notes ?? '',
+  notes: r.notes,
   activityAt: r.activity_at,
+  scoreRaw: r.score_raw,
+  private: r.private,
+  priority: r.priority,
+  favourite: r.favourite,
+  listedAt: r.listed_at,
+  customLists: r.custom_lists,
+  advancedScores: r.advanced_scores,
+  progressRatio: r.progress_ratio,
 });
 
 /* ---------- Sincronização com o AniList ---------- */
 
 const ANILIST_URL = 'https://graphql.anilist.co';
-const QUERY = `query($u:String){MediaListCollection(userName:$u,type:MANGA){lists{entries{status score(format:POINT_10_DECIMAL) progress progressVolumes repeat updatedAt startedAt{year month day} completedAt{year month day} media{id format countryOfOrigin chapters volumes siteUrl title{romaji english native}}}}}}`;
 const CHUNK = 100;
 
 export type Fetcher = (
@@ -65,24 +90,43 @@ export type Fetcher = (
   json(): Promise<unknown>;
 }>;
 
+const MAX_PAGES = 40;
+
 export const fetchAniList = async (user: string, fetcher: Fetcher): Promise<AniListEntry[]> => {
-  const res = await fetcher(ANILIST_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': 'argos-reading-sync/1.0' },
-    body: JSON.stringify({ query: QUERY, variables: { u: user } }),
-  });
-  if (!res.ok) throw new Error(`AniList respondeu ${res.status}`);
-  const j = (await res.json()) as { data?: { MediaListCollection?: { lists: { entries: AniListEntry[] }[] } | null } };
-  const lists = j.data?.MediaListCollection?.lists;
-  if (!lists) throw new Error('AniList: usuário não encontrado ou lista privada');
-  const seen = new Set<number>();
-  const out: AniListEntry[] = [];
-  for (const e of lists.flatMap((l) => l.entries)) {
-    if (seen.has(e.media.id)) continue;
-    seen.add(e.media.id);
-    out.push(e);
+  const ask = async <T>(query: string, variables: Record<string, unknown>): Promise<T | undefined> => {
+    const res = await fetcher(ANILIST_URL, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json',
+        'user-agent': 'argos-reading-sync/1.0',
+      },
+      body: JSON.stringify({ query, variables }),
+    });
+    if (!res.ok) throw new Error(`AniList respondeu ${res.status}`);
+    return ((await res.json()) as { data?: T }).data;
+  };
+  const favourites = new Set<number>();
+  for (let p = 1; p <= MAX_PAGES; p++) {
+    const d = await ask<{
+      User?: { favourites: { manga: { pageInfo: { hasNextPage: boolean }; nodes: { id: number }[] } } } | null;
+    }>(ANILIST_FAVOURITES_QUERY, { u: user, p });
+    const page = d?.User?.favourites.manga;
+    for (const n of page?.nodes ?? []) favourites.add(n.id);
+    if (!page?.pageInfo.hasNextPage) break;
   }
-  return out;
+  const out = new Map<number, AniListEntry>();
+  for (let c = 1; c <= MAX_PAGES; c++) {
+    const d = await ask<{
+      MediaListCollection?: { hasNextChunk?: boolean; lists: { entries: AniListEntry[] }[] } | null;
+    }>(ANILIST_QUERY, { u: user, c });
+    const page = d?.MediaListCollection;
+    if (!page) throw new Error('AniList: usuário não encontrado ou lista privada');
+    for (const e of page.lists.flatMap((l) => l.entries))
+      if (!out.has(e.media.id)) out.set(e.media.id, { ...e, favourite: favourites.has(e.media.id) });
+    if (!page.hasNextChunk) break;
+  }
+  return [...out.values()];
 };
 
 const FIELDS: (keyof ReadingRecord)[] = [
@@ -99,6 +143,14 @@ const FIELDS: (keyof ReadingRecord)[] = [
   'completed',
   'url',
   'activityAt',
+  'notes',
+  'scoreRaw',
+  'private',
+  'priority',
+  'favourite',
+  'listedAt',
+  'customLists',
+  'advancedScores',
 ];
 const COL_OF: Record<string, string> = {
   title: 'title',
@@ -114,6 +166,14 @@ const COL_OF: Record<string, string> = {
   completed: 'completed',
   url: 'url',
   activityAt: 'activity_at',
+  notes: 'notes',
+  scoreRaw: 'score_raw',
+  private: 'private',
+  priority: 'priority',
+  favourite: 'favourite',
+  listedAt: 'listed_at',
+  customLists: 'custom_lists',
+  advancedScores: 'advanced_scores',
 };
 const COL_LIST = FIELDS.map((f) => COL_OF[f] as string);
 
@@ -134,34 +194,203 @@ const upsert = (db: D1, at: string, chunk: { sourceId: string; record: ReadingRe
     .bind(at, payload);
 };
 
+type MediaItem = { media: MediaRecord; details: MediaDetails; hash: string; detailHash: string };
+
+const MEDIA_COL: Record<keyof MediaRecord, string> = {
+  id: 'id',
+  malId: 'mal_id',
+  titleRomaji: 'title_romaji',
+  titleEnglish: 'title_english',
+  titleNative: 'title_native',
+  synonyms: 'synonyms',
+  description: 'description',
+  format: 'format',
+  status: 'status',
+  origin: 'origin',
+  country: 'country',
+  adult: 'adult',
+  chapters: 'chapters',
+  volumes: 'volumes',
+  startDate: 'start_date',
+  endDate: 'end_date',
+  averageScore: 'average_score',
+  meanScore: 'mean_score',
+  popularity: 'popularity',
+  favourites: 'favourites',
+  trending: 'trending',
+};
+
+const sha1 = async (v: unknown): Promise<string> =>
+  [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(JSON.stringify(v))))]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+
+const picks = (fields: string[]): string => fields.map((f) => `json_extract(value, '$.${f}')`).join(', ');
+
+const mediaUpsert = (db: D1, at: string, items: MediaItem[]): Stmt => {
+  const fields = [...Object.keys(MEDIA_COL), 'hash', 'detailHash'];
+  const cols = [...Object.values(MEDIA_COL), 'hash', 'detail_hash'];
+  return db
+    .prepare(
+      `INSERT INTO reading_media (${cols.join(', ')}, updated_at)
+       SELECT ${picks(fields)}, ? FROM json_each(?) WHERE true
+       ON CONFLICT(id) DO UPDATE SET ${[...cols.slice(1), 'updated_at'].map((c) => `${c} = excluded.${c}`).join(', ')}`,
+    )
+    .bind(at, JSON.stringify(items.map((i) => ({ ...i.media, hash: i.hash, detailHash: i.detailHash }))));
+};
+
+/** Refaz tags, gêneros, equipe e ligações das obras dadas (apaga e insere de novo). */
+const detailStmts = (db: D1, items: MediaItem[]): Stmt[] => {
+  const ids = JSON.stringify(items.map((i) => i.media.id));
+  const rows = <T extends object>(of: (d: MediaDetails) => T[]): string =>
+    JSON.stringify(items.flatMap((i) => of(i.details).map((x) => ({ ...x, m: i.media.id }))));
+  const insert = (table: string, cols: string, fields: string[], payload: string): Stmt =>
+    db.prepare(`INSERT INTO ${table} (${cols}) SELECT ${picks(fields)} FROM json_each(?)`).bind(payload);
+  const tags = [...new Map(items.flatMap((i) => i.details.tags).map((t) => [t.id, t])).values()];
+  return [
+    db
+      .prepare(
+        `INSERT INTO reading_tags (id, name, description, category, adult, general_spoiler)
+         SELECT ${picks(['id', 'name', 'description', 'category', 'adult', 'generalSpoiler'])} FROM json_each(?) WHERE true
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
+           category = excluded.category, adult = excluded.adult, general_spoiler = excluded.general_spoiler
+         WHERE name IS NOT excluded.name OR description IS NOT excluded.description OR category IS NOT excluded.category
+           OR adult IS NOT excluded.adult OR general_spoiler IS NOT excluded.general_spoiler`,
+      )
+      .bind(JSON.stringify(tags)),
+    ...['reading_media_tags', 'reading_media_genres', 'reading_media_staff', 'reading_media_links'].map((t) =>
+      db.prepare(`DELETE FROM ${t} WHERE media_id IN (SELECT value FROM json_each(?))`).bind(ids),
+    ),
+    insert(
+      'reading_media_tags',
+      'media_id, tag_id, rank, spoiler',
+      ['m', 'id', 'rank', 'spoiler'],
+      rows((d) => d.tags.map(({ id, rank, spoiler }) => ({ id, rank, spoiler }))),
+    ),
+    insert(
+      'reading_media_genres',
+      'media_id, genre',
+      ['m', 'genre'],
+      rows((d) => d.genres.map((genre) => ({ genre }))),
+    ),
+    insert(
+      'reading_media_staff',
+      'media_id, staff_id, name, role',
+      ['m', 'id', 'name', 'role'],
+      rows((d) => d.staff),
+    ),
+    insert(
+      'reading_media_links',
+      'media_id, relation, other_id, title, type, format, rating',
+      ['m', 'relation', 'id', 'title', 'type', 'format', 'rating'],
+      rows((d) => d.links),
+    ),
+  ];
+};
+
+const planMedia = async (
+  db: D1,
+  entries: AniListEntry[],
+  at: string,
+): Promise<{ stmts: Stmt[]; changed: number; without: number }> => {
+  const items: MediaItem[] = [];
+  for (const e of entries) {
+    const x = mediaFromAniList(e);
+    if (x) items.push({ ...x, hash: await sha1(x.media), detailHash: await sha1(x.details) });
+  }
+  const have = new Map(
+    (
+      await all<{ id: number; hash: string; detail_hash: string }>(
+        db,
+        'SELECT id, hash, detail_hash FROM reading_media',
+      )
+    ).map((r) => [r.id, r]),
+  );
+  const detail = items.filter((i) => have.get(i.media.id)?.detail_hash !== i.detailHash);
+  const todo = items.filter((i) => have.get(i.media.id)?.hash !== i.hash || detail.includes(i));
+  const stmts: Stmt[] = [];
+  for (let i = 0; i < detail.length; i += CHUNK) stmts.push(...detailStmts(db, detail.slice(i, i + CHUNK)));
+  for (let i = 0; i < todo.length; i += CHUNK) stmts.push(mediaUpsert(db, at, todo.slice(i, i + CHUNK)));
+  return { stmts, changed: todo.length, without: entries.length - items.length };
+};
+
+const str = z.string().nullish();
+const int = z.number().nullish();
+const bool = z.boolean().nullish();
+const fuzzy = z.object({ year: int, month: int, day: int }).nullish();
+const title = z.object({ romaji: str, english: str, native: str });
+const node = z.object({ id: z.number().int(), type: str, format: str, title: title.nullish() }).nullish();
+
 export const readingEntriesSchema = z.object({
+  /** Todos os ids do arquivo, quando ele vai em lotes: sem isso `missing` contaria as obras dos outros lotes. */
+  ids: z.array(z.number().int()).max(5000).optional(),
   entries: z
     .array(
       z.object({
         status: z.string(),
-        score: z.number().nullish(),
-        progress: z.number().nullish(),
-        progressVolumes: z.number().nullish(),
-        repeat: z.number().nullish(),
-        updatedAt: z.number().nullish(),
-        startedAt: z
-          .object({ year: z.number().nullish(), month: z.number().nullish(), day: z.number().nullish() })
-          .nullish(),
-        completedAt: z
-          .object({ year: z.number().nullish(), month: z.number().nullish(), day: z.number().nullish() })
-          .nullish(),
+        score: int,
+        scoreRaw: int,
+        progress: int,
+        progressVolumes: int,
+        repeat: int,
+        priority: int,
+        private: bool,
+        favourite: bool,
+        notes: str,
+        customLists: z.unknown().optional(),
+        advancedScores: z.unknown().optional(),
+        createdAt: int,
+        updatedAt: int,
+        startedAt: fuzzy,
+        completedAt: fuzzy,
         media: z.object({
           id: z.number().int(),
-          format: z.string().nullish(),
-          countryOfOrigin: z.string().nullish(),
-          chapters: z.number().nullish(),
-          volumes: z.number().nullish(),
-          siteUrl: z.string().nullish(),
-          title: z.object({
-            romaji: z.string().nullish(),
-            english: z.string().nullish(),
-            native: z.string().nullish(),
-          }),
+          idMal: int,
+          format: str,
+          status: str,
+          source: str,
+          countryOfOrigin: str,
+          isAdult: bool,
+          chapters: int,
+          volumes: int,
+          siteUrl: str,
+          title,
+          synonyms: z.array(z.string()).nullish(),
+          description: str,
+          startDate: fuzzy,
+          endDate: fuzzy,
+          averageScore: int,
+          meanScore: int,
+          popularity: int,
+          favourites: int,
+          trending: int,
+          genres: z.array(z.string()).nullish(),
+          tags: z
+            .array(
+              z.object({
+                id: z.number().int(),
+                name: z.string(),
+                description: str,
+                category: str,
+                rank: int,
+                isGeneralSpoiler: bool,
+                isMediaSpoiler: bool,
+                isAdult: bool,
+              }),
+            )
+            .nullish(),
+          staff: z
+            .object({
+              edges: z.array(
+                z.object({
+                  role: str,
+                  node: z.object({ id: z.number().int(), name: z.object({ full: str }).nullish() }).nullish(),
+                }),
+              ),
+            })
+            .nullish(),
+          relations: z.object({ edges: z.array(z.object({ relationType: str, node })) }).nullish(),
+          recommendations: z.object({ nodes: z.array(z.object({ rating: int, mediaRecommendation: node })) }).nullish(),
         }),
       }),
     )
@@ -183,12 +412,13 @@ export const planReadingEntries = async (
   entries: AniListEntry[],
   at: string,
   deviceId: string | null,
+  ids?: number[],
 ): Promise<ImportPlan & { stmts: Stmt[]; entity: string }> => {
   const mapped = entries.map(fromAniList).filter((x): x is NonNullable<typeof x> => x !== null);
   const have = new Map(
     (await all<Row>(db, `SELECT ${COLS} FROM reading_items WHERE source = 'anilist'`)).map((r) => [r.source_id, r]),
   );
-  const mine = new Set(mapped.map((m) => m.sourceId));
+  const mine = new Set(ids ? ids.map(String) : mapped.map((m) => m.sourceId));
   const dbRecord = (r: Row): Record<string, unknown> => {
     const t = toReading(r) as Record<string, unknown>;
     return Object.fromEntries(FIELDS.map((f) => [f, t[f]]));
@@ -206,7 +436,10 @@ export const planReadingEntries = async (
   }
   const stmts: Stmt[] = [];
   for (let i = 0; i < todo.length; i += CHUNK) stmts.push(upsert(db, at, todo.slice(i, i + CHUNK)));
-  if (stmts.length) stmts.push(audit(db, at, deviceId, 'import', 'reading_items', at, null, { added, updated }));
+  const media = await planMedia(db, entries, at);
+  stmts.push(...media.stmts);
+  if (stmts.length)
+    stmts.push(audit(db, at, deviceId, 'import', 'reading_items', at, null, { added, updated, media: media.changed }));
   return {
     entity: 'reading_items',
     stmts,
@@ -217,6 +450,8 @@ export const planReadingEntries = async (
       unchanged: mapped.length - added - updated,
       skipped: entries.length - mapped.length,
       missing: [...have.keys()].filter((k) => k && !mine.has(k)).length,
+      mediaChanged: media.changed,
+      withoutDetails: media.without,
     },
     sample: todo.slice(0, 5).map((m) => ({ title: m.record.title, status: m.record.status, kind: m.record.kind })),
   };
@@ -237,25 +472,109 @@ export const readingTools = (fetcher: () => Fetcher): Tool[] => [
   },
 ];
 
+const STATUS = z.enum(['reading', 'planning', 'completed', 'rereading', 'paused', 'dropped']);
+const KIND = z.enum(['manga', 'manhwa', 'manhua', 'novel']);
+
 export const readingListTool = (): Tool => ({
   name: 'reading_list',
   description:
-    'Lista as leituras guardadas (mangá, manhwa, manhua, novels) com status, progresso, nota (décimos: 75 = 7,5) e datas, para analisar o perfil de leitor e recomendar obras novas. Filtros opcionais por status e tipo.',
+    'Lista as leituras guardadas (mangá, manhwa, manhua, novels) com status, progresso, progressRatio (progresso ÷ total de capítulos; null sem total), nota (décimos: 75 = 7,5), datas e favorito, para analisar o perfil de leitor e recomendar obras novas. Filtros opcionais por status, tipo, gênero e tag (nomes do AniList, em inglês); minRank é a relevância mínima da tag (0 a 100). A ficha completa de uma obra vem de reading_detail.',
   schema: z.object({
-    status: z.enum(['reading', 'planning', 'completed', 'rereading', 'paused', 'dropped']).optional(),
-    kind: z.enum(['manga', 'manhwa', 'manhua', 'novel']).optional(),
+    status: STATUS.optional(),
+    kind: KIND.optional(),
+    genre: z.string().max(60).optional(),
+    tag: z.string().max(80).optional(),
+    minRank: z.number().int().min(0).max(100).default(0),
     limit: z.number().int().min(1).max(500).default(300),
   }),
   readOnly: true,
   run: async (args, { db }) => {
-    const { status, kind, limit } = args as { status?: string; kind?: string; limit: number };
-    const where = [status ? 'status = ?' : '', kind ? 'kind = ?' : ''].filter(Boolean).join(' AND ');
+    const { status, kind, genre, tag, minRank, limit } = args as {
+      status?: string;
+      kind?: string;
+      genre?: string;
+      tag?: string;
+      minRank: number;
+      limit: number;
+    };
+    const where: string[] = [];
+    const binds: unknown[] = [];
+    const add = (sql: string, ...v: unknown[]): void => {
+      where.push(sql);
+      binds.push(...v);
+    };
+    if (status) add('status = ?', status);
+    if (kind) add('kind = ?', kind);
+    const inMedia = "source = 'anilist' AND CAST(source_id AS INTEGER) IN";
+    if (genre) add(`${inMedia} (SELECT media_id FROM reading_media_genres WHERE genre = ? COLLATE NOCASE)`, genre);
+    if (tag)
+      add(
+        `${inMedia} (SELECT mt.media_id FROM reading_media_tags mt JOIN reading_tags t ON t.id = mt.tag_id WHERE t.name = ? COLLATE NOCASE AND coalesce(mt.rank, 0) >= ?)`,
+        tag,
+        minRank,
+      );
     const rows = await all<Row>(
       db,
-      `SELECT ${COLS} FROM reading_items ${where ? `WHERE ${where}` : ''} ORDER BY activity_at DESC, title LIMIT ?`,
-      ...[status, kind].filter(Boolean),
+      `SELECT ${COLS} FROM reading_items ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY activity_at DESC, title LIMIT ?`,
+      ...binds,
       limit,
     );
     return { ok: true, items: rows.map(toReading) };
+  },
+});
+
+export const readingDetailTool = (): Tool => ({
+  name: 'reading_detail',
+  description:
+    'Ficha completa de até 20 leituras, pelo mediaId que reading_list devolve: a entrada do dono, a obra (descrição, sinônimos, formato, origem, médias, popularidade, datas), gêneros, tags (categoria, rank, spoiler), equipe, relações e recomendações do AniList.',
+  schema: z.object({ mediaIds: z.array(z.number().int()).min(1).max(20) }),
+  readOnly: true,
+  run: async (args, { db }) => {
+    const ids = JSON.stringify((args as { mediaIds: number[] }).mediaIds);
+    const IN = 'IN (SELECT value FROM json_each(?))';
+    type Child = { media_id: number } & Record<string, unknown>;
+    const items = await all<Row>(
+      db,
+      `SELECT ${COLS} FROM reading_items WHERE source = 'anilist' AND CAST(source_id AS INTEGER) ${IN}`,
+      ids,
+    );
+    const media = await all<Record<string, unknown>>(
+      db,
+      `SELECT ${Object.values(MEDIA_COL).join(', ')} FROM reading_media WHERE id ${IN}`,
+      ids,
+    );
+    const genres = await all<Child>(
+      db,
+      `SELECT media_id, genre FROM reading_media_genres WHERE media_id ${IN} ORDER BY genre`,
+      ids,
+    );
+    const tags = await all<Child>(
+      db,
+      `SELECT mt.media_id, t.name, t.category, t.description, mt.rank, mt.spoiler FROM reading_media_tags mt JOIN reading_tags t ON t.id = mt.tag_id WHERE mt.media_id ${IN} ORDER BY mt.rank DESC, t.name`,
+      ids,
+    );
+    const staff = await all<Child>(
+      db,
+      `SELECT media_id, name, role FROM reading_media_staff WHERE media_id ${IN} ORDER BY staff_id`,
+      ids,
+    );
+    const links = await all<Child>(
+      db,
+      `SELECT media_id, relation, other_id, title, type, format, rating FROM reading_media_links WHERE media_id ${IN} ORDER BY relation, rating DESC`,
+      ids,
+    );
+    const of = (xs: Child[], id: number | null) =>
+      xs.filter((x) => x.media_id === id).map(({ media_id: _m, ...x }) => x);
+    return {
+      ok: true,
+      items: items.map(toReading).map((entry) => ({
+        entry,
+        media: media.find((m) => m.id === entry.mediaId) ?? null,
+        genres: of(genres, entry.mediaId).map((g) => g.genre),
+        tags: of(tags, entry.mediaId),
+        staff: of(staff, entry.mediaId),
+        links: of(links, entry.mediaId),
+      })),
+    };
   },
 });

@@ -27,6 +27,13 @@ describe('argos push/export', () => {
     expect(b.every((x) => x.stmt === '2026-11' && x.file === 'a.pdf')).toBe(true);
   });
 
+  it('leitura: lotes de 50 com os ids do arquivo inteiro', () => {
+    const entries = Array.from({ length: 51 }, (_, i) => ({ media: { id: i + 1 } }));
+    const b = splitBodies('reading', JSON.stringify({ entries }));
+    expect(b.map((x) => (x.entries as unknown[]).length)).toEqual([50, 1]);
+    expect(b.every((x) => (x.ids as unknown[]).length === 51)).toBe(true);
+  });
+
   it('CSV da Via Verde: cada lote leva o cabeçalho', () => {
     const csv = ['lixo', 'IDENTIFICADOR;DATA', ...Array.from({ length: 501 }, (_, i) => `x${i};d`)].join('\n');
     const b = splitBodies('tolls', csv);

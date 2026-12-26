@@ -27,7 +27,7 @@ import {
   tollsSchema,
 } from './import.js';
 import { all, receiptsCompare, receiptsReport } from './modules.js';
-import { type Fetcher, readingListTool, readingTools } from './reading.js';
+import { type Fetcher, readingDetailTool, readingListTool, readingTools } from './reading.js';
 import { loadStatus } from './system.js';
 import { MONEY_TOOLS } from './tools-card.js';
 import { FATURA_TOOLS } from './tools-fatura.js';
@@ -501,4 +501,5 @@ export const TOOLS: Tool[] = [
   ...FATURA_TOOLS,
   ...readingTools(() => globalThis.fetch as unknown as Fetcher),
   readingListTool(),
+  readingDetailTool(),
 ];

@@ -1,20 +1,22 @@
 import type { Send } from './device.js';
 
 export const BATCH = 500;
+/** Cada obra traz descrição, tags e ligações (uns 8 KB); o corpo vai até 1 MB. */
+export const READING_BATCH = 50;
 export const ROUTES = ['bank-lines', 'expenses', 'tolls', 'card', 'receipts', 'health-exam', 'reading'] as const;
 export type Route = (typeof ROUTES)[number];
 
 type Body = Record<string, unknown>;
 
-const chunk = <T>(xs: T[]): T[][] => {
+const chunk = <T>(xs: T[], size = BATCH): T[][] => {
   const out: T[][] = [];
-  for (let i = 0; i < xs.length; i += BATCH) out.push(xs.slice(i, i + BATCH));
+  for (let i = 0; i < xs.length; i += size) out.push(xs.slice(i, i + size));
   return out;
 };
 
 const asObject = (v: unknown): Body => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Body) : {});
 
-/** Divide o conteúdo do arquivo em corpos de até 500 itens, repetindo os campos comuns (stmt, file). */
+/** Divide o conteúdo do arquivo em corpos de até 500 itens (50 na leitura), repetindo os campos comuns (stmt, file). */
 export const splitBodies = (route: Route, text: string): Body[] => {
   if (route === 'tolls') {
     const ls = text.split(/\r?\n/);
@@ -30,6 +32,10 @@ export const splitBodies = (route: Route, text: string): Body[] => {
   const items = Array.isArray(data) ? data : obj[key];
   if (!Array.isArray(items) || !items.length) throw new Error(`arquivo sem a lista "${key}"`);
   const { [key]: _items, ...common } = obj;
+  if (route === 'reading') {
+    const ids = items.map((e) => (e as { media?: { id?: unknown } }).media?.id);
+    return chunk(items, READING_BATCH).map((part) => ({ ...common, ids, entries: part }));
+  }
   return chunk(items).map((part) => ({ ...common, [key]: part }));
 };
 
@@ -56,7 +62,10 @@ export const push = async (
     };
     if (!res.ok) throw new Error(`lote ${i + 1}/${bodies.length}: ${res.status} ${j.error?.code ?? ''}`.trim());
     report.applied ||= !!j.applied;
-    for (const [k, v] of Object.entries(j.counts ?? {})) report.counts[k] = (report.counts[k] ?? 0) + v;
+    for (const [k, v] of Object.entries(j.counts ?? {})) {
+      // `missing` já olha o arquivo inteiro em cada lote
+      report.counts[k] = k === 'missing' ? v : (report.counts[k] ?? 0) + v;
+    }
     report.errors.push(...(j.errors ?? []));
   }
   return report;
