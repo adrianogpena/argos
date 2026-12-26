@@ -68,7 +68,15 @@ O conector é adicionado em `claude.ai/customize/connectors` (a conta leva para 
 
 ## Atualizar a lista
 
-O AniList recusa (403) as buscas feitas pelo Worker, então a lista é baixada no navegador do dono e enviada pelo CLI:
+`npm run argos -- reading update` (simula; `--apply` grava) busca no AniList, a partir deste computador, só o que mudou desde o último registro salvo. Na primeira vez, `--user=Nome`; fica em `~/.argos/v2/anilist.env`, fora do git.
+
+- **De onde continua**: não há marca à parte; `GET /api/import/reading-cursor` devolve o registro mais novo de `reading_activity` e o `activity_at` mais novo de `reading_items`. O histórico relê os últimos 2 dias, porque o AniList junta capítulos em registros já existentes. O envio vai do mais antigo ao mais novo: se parar no meio, é só repetir.
+- **Entra também** o que não aparece no Overview (nota, datas, anotações) e favorito marcado ou desmarcado em obra da lista.
+- **Não vê**: entradas privadas (só com `ANILIST_TOKEN` no mesmo arquivo; ao pôr o token, rode uma vez com `--since`), obras apagadas do AniList e mudanças na ficha de obras que o dono não mexeu (médias, tags). Para rever a partir de uma data: `--since=AAAA-MM-DD`.
+
+### Lista inteira, pelo navegador
+
+Só é preciso para conferir o que sumiu (`missing`) ou renovar todas as fichas. O AniList recusa (403) as buscas feitas pelo Worker, então a lista é baixada no navegador do dono e enviada pelo CLI:
 
 1. Na página do AniList com o login do dono (sem login, as entradas privadas não vêm), rode `ANILIST_QUERY` e `ANILIST_FAVOURITES_QUERY` (`packages/core/src/reading/anilist-query.ts`), página por página. Junte as entradas sem repetir `media.id` e marque `favourite: true` nas favoritas.
 2. Salve `{entries:[...]}` **fora do repositório** e rode `npm run argos -- push reading <arquivo>` (simula; `--apply` grava). O CLI manda lotes de 50. Apague o arquivo depois.

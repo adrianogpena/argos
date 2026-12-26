@@ -7,7 +7,13 @@ import { z } from 'zod';
 import { requireScope } from './auth.js';
 import type { D1, Stmt } from './d1.js';
 import { err } from './errors.js';
-import { planReadingActivity, planReadingEntries, readingActivitySchema, readingEntriesSchema } from './reading.js';
+import {
+  planReadingActivity,
+  planReadingEntries,
+  readingActivitySchema,
+  readingCursor,
+  readingEntriesSchema,
+} from './reading.js';
 import { planReadingProfiles, readingProfilesSchema } from './reading-profiles.js';
 import type { AppEnv, Clock } from './types.js';
 import { audit, ensureCategory } from './write.js';
@@ -616,8 +622,9 @@ export const importRoutes = (app: Hono<AppEnv>, now: Clock): void => {
   for (const g of Object.keys(GROUPS) as Group[]) route(g, rowsSchema, (db, a, at, dev) => planRows(db, g, a, at, dev));
   route('unir-net', unirNetSchema, planUnirNet);
   route('reading', readingEntriesSchema, (db, a, at, dev) =>
-    planReadingEntries(db, a.entries as AniListEntry[], at, dev, a.ids),
+    planReadingEntries(db, a.entries as AniListEntry[], at, dev, a.ids, a.partial),
   );
+  app.get('/api/import/reading-cursor', async (c) => c.json(await readingCursor(c.env.DB)));
   route('reading-activity', readingActivitySchema, (db, a, at, dev) =>
     planReadingActivity(db, a.activities as AniListActivity[], at, dev),
   );

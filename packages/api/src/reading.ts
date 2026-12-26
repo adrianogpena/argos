@@ -333,6 +333,8 @@ const node = z.object({ id: z.number().int(), type: str, format: str, title: tit
 export const readingEntriesSchema = z.object({
   /** Todos os ids do arquivo, quando ele vai em lotes: sem isso `missing` contaria as obras dos outros lotes. */
   ids: z.array(z.number().int()).max(5000).optional(),
+  /** Só as obras mexidas (`argos reading update`): não dá para saber o que sumiu do AniList. */
+  partial: z.boolean().optional(),
   entries: z
     .array(
       z.object({
@@ -477,6 +479,24 @@ export const planReadingActivity = async (
   };
 };
 
+/** Até onde o banco já tem os dados do AniList: o próximo `argos reading update` só pede o que veio depois. */
+export const readingCursor = async (db: D1) => {
+  const [r] = await all<{ activityAt: string | null; entryAt: string | null }>(
+    db,
+    `SELECT (SELECT max(at) FROM reading_activity) AS activityAt,
+       (SELECT max(activity_at) FROM reading_items WHERE source = 'anilist') AS entryAt`,
+  );
+  const favourites = await all<{ id: number }>(
+    db,
+    "SELECT CAST(source_id AS INTEGER) AS id FROM reading_items WHERE source = 'anilist' AND favourite = 1",
+  );
+  return {
+    activityAt: r?.activityAt ?? null,
+    entryAt: r?.entryAt ?? null,
+    favourites: favourites.map((f) => f.id),
+  };
+};
+
 type Reads = { lastReadAt: string; chapters: number; days: number };
 
 /** Última leitura, capítulos distintos e dias com leitura por obra, desde `since`. */
@@ -519,6 +539,7 @@ export const planReadingEntries = async (
   at: string,
   deviceId: string | null,
   ids?: number[],
+  partial = false,
 ): Promise<ImportPlan & { stmts: Stmt[]; entity: string }> => {
   const mapped = entries.map(fromAniList).filter((x): x is NonNullable<typeof x> => x !== null);
   const have = new Map(
@@ -555,7 +576,7 @@ export const planReadingEntries = async (
       updated,
       unchanged: mapped.length - added - updated,
       skipped: entries.length - mapped.length,
-      missing: [...have.keys()].filter((k) => k && !mine.has(k)).length,
+      ...(partial ? {} : { missing: [...have.keys()].filter((k) => k && !mine.has(k)).length }),
       mediaChanged: media.changed,
       withoutDetails: media.without,
     },

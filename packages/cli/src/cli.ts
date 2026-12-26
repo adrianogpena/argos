@@ -1,6 +1,7 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { updateReading } from './anilist.js';
 import { listDevices, makeCode, pairDevice, revokeDevice, type Send } from './device.js';
 import { planLinks } from './link-receipts.js';
 import { exportAll, push, ROUTES, type Route } from './transfer.js';
@@ -28,6 +29,7 @@ const USAGE = `uso: argos device pair --scope=mcp|reading|cli|app|admin --name=N
      argos device code --scope=... --name=Nome   (só imprime o código de pareamento, para digitar no aparelho)
      argos device list|revoke <id> [--target=...]
      argos push ${ROUTES.join('|')} <arquivo> [--apply] [--target=...]   (simula sem --apply; tolls = CSV da Via Verde em latin1; reading = {entries} e reading-activity = {activities} do AniList; reading-profiles = {profiles, tags}, troca todos)
+     argos reading update [--apply] [--user=Nome] [--since=AAAA-MM-DD]   (busca no AniList só o que mudou desde o último registro salvo; o nome fica em ~/.argos/v2/anilist.env; simula sem --apply)
      argos link-receipts   [--apply]   (preenche fiscal_doc_id dos talões; simula sem --apply)
      argos unir scan [AAAA-MM-DD] [--out=arquivo] [--max=2600] [--parallel=8] [--min=0]   (lê os horários da UNIR, uns 2 000 pedidos, sem token; padrão ~/.argos/unir/stops.json; a Action usa --out=data/public/unir/net.json)
      argos unir push [--apply] [--from=arquivo] [--target=...]   (monta a rede a partir do scan e envia para unir_net; simula sem --apply)
@@ -88,6 +90,37 @@ const transfer = async (cmd: 'push' | 'export', rest: string[]): Promise<void> =
   console.log(`${apply ? 'GRAVADO' : 'Simulação (nada gravado; use --apply)'}: ${r.batches} lote(s)`);
   for (const [k, v] of Object.entries(r.counts)) console.log(`  ${k}: ${v}`);
   for (const e of r.errors.slice(0, 20)) console.log(`  aviso: ${e}`);
+};
+
+const readingUpdate = async (rest: string[]): Promise<void> => {
+  const file = join(DIR, 'anilist.env');
+  const env = readEnv(file);
+  const user = flag(rest, 'user') ?? env.ANILIST_USER;
+  if (!user) throw new Error('informe --user=Nome do AniList na primeira vez (fica guardado neste computador)');
+  const since = flag(rest, 'since');
+  if (since && !(/^\d{4}-\d{2}-\d{2}$/.test(since) && Date.parse(since)))
+    throw new Error('--since deve ser AAAA-MM-DD');
+  const { token, send } = connect(rest, 'cli');
+  const apply = rest.includes('--apply');
+  const r = await updateReading(send, token, {
+    user,
+    token: env.ANILIST_TOKEN,
+    fetch,
+    apply,
+    ...(since ? { since } : {}),
+  });
+  if (user !== env.ANILIST_USER) {
+    const lines = Object.entries({ ...env, ANILIST_USER: user }).map(([k, v]) => `${k}=${v}`);
+    writeFileSync(file, `${lines.join('\n')}\n`, { mode: 0o600 });
+  }
+  console.log(
+    `${apply ? 'GRAVADO' : 'Simulação (nada gravado; use --apply)'}: desde ${r.cursor.activityAt ?? 'o início'}, ${r.requests} pedidos ao AniList`,
+  );
+  const line = (label: string, c: Record<string, number> | undefined): void =>
+    console.log(`  ${label}: ${c?.new ?? 0} novas, ${c?.updated ?? 0} atualizadas, ${c?.unchanged ?? 0} iguais`);
+  line('obras', r.entries?.counts);
+  line('histórico', r.activities?.counts);
+  if (!env.ANILIST_TOKEN) console.log('  aviso: sem login no AniList, as entradas privadas não são vistas');
 };
 
 const linkReceipts = async (rest: string[]): Promise<void> => {
@@ -156,6 +189,10 @@ const unirCmd = async (rest: string[]): Promise<void> => {
 const main = async (): Promise<void> => {
   const [group, cmd, ...rest] = process.argv.slice(2);
   if (group === 'unir') return unirCmd([cmd, ...rest].filter((x): x is string => !!x));
+  if (group === 'reading') {
+    if (cmd !== 'update') throw new Error('uso: argos reading update [--apply] [--user=Nome] [--since=AAAA-MM-DD]');
+    return readingUpdate(rest);
+  }
   if (group === 'link-receipts') return linkReceipts([cmd, ...rest].filter((x): x is string => !!x));
   if (group === 'push' || group === 'export')
     return transfer(
