@@ -28,9 +28,9 @@ const listing = TOOLS.map((t) => {
   };
 });
 
-/** O escopo reading (token do celular) só alcança as ferramentas de Leitura que não gravam. */
+/** O escopo reading (token do celular) só alcança as ferramentas de Leitura que não gravam e a que guarda as respostas do dono. */
 const allowed = (scope: string, t: { name: string; readOnly: boolean }): boolean =>
-  scope !== 'reading' || (t.readOnly && t.name.startsWith('reading_'));
+  scope !== 'reading' || t.name === 'reading_answer' || (t.readOnly && t.name.startsWith('reading_'));
 const READING = new Set(TOOLS.filter((t) => allowed('reading', t)).map((t) => t.name));
 
 const isMsg = (m: unknown): m is Msg =>

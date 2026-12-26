@@ -33,11 +33,14 @@ describe('inProfile', () => {
 });
 
 describe('rankSuggestions', () => {
-  const s = (from: string, title: string, by: Suggestion['by'], votes = 0): Suggestion => ({
+  const s = (from: string, title: string, by: Suggestion['by'], votes = 0, weight = 1): Suggestion => ({
     from,
     title,
     by,
     votes,
+    weight,
+    mediaId: null,
+    muId: null,
     url: `https://example.com/${by}/${title}`,
   });
   it('junta as fontes, tira as da lista e pesa menos a sugestão automática', () => {
@@ -55,6 +58,25 @@ describe('rankSuggestions', () => {
     expect(r.map((x) => [x.title, x.score, x.from, x.urls.length])).toEqual([
       ['Obra Nova', 2, ['Um', 'Dois'], 3],
       ['Automática', 0.25, ['Um', 'Dois'], 1],
+    ]);
+  });
+
+  it('gostou muito vale 2, odiada desconta 1 e sozinha não gera candidata', () => {
+    const r = rankSuggestions(
+      [
+        s('Um', 'Obra A', 'mu_users'),
+        s('Dois', 'Obra B', 'mu_users', 0, 2),
+        s('Um', 'Obra C', 'mu_users'),
+        s('Odiada', 'Obra C', 'mu_users', 0, -1),
+        s('Odiada', 'Obra A', 'mu_category', 0, -1),
+        s('Odiada', 'Obra D', 'anilist', 9, -1),
+      ],
+      [],
+    );
+    expect(r.map((x) => [x.title, x.score, x.against])).toEqual([
+      ['Obra B', 2, []],
+      ['Obra A', 1, []],
+      ['Obra C', 0, ['Odiada']],
     ]);
   });
 });

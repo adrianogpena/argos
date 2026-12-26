@@ -49,7 +49,7 @@ describe('pareamento', () => {
     expect((await pair(h, (await h.addDevice('mcp')).token, 'app')).status).toBe(403);
   });
 
-  it('escopo reading: só admin pareia; só alcança /mcp e as ferramentas de Leitura que não gravam', async () => {
+  it('escopo reading: só admin pareia; só alcança /mcp e as ferramentas de Leitura liberadas', async () => {
     const h = harness();
     const admin = await h.addDevice('admin');
     expect((await pair(h, (await h.addDevice('app')).token, 'reading')).status).toBe(403);
@@ -64,13 +64,15 @@ describe('pareamento', () => {
         await h.req('/mcp', { method: 'POST', token, body: { jsonrpc: '2.0', id: 1, method, params } })
       ).json()) as { result?: { tools?: { name: string }[]; isError?: boolean }; error?: { code: number } };
     expect((await rpc('tools/list')).result?.tools?.map((t) => t.name).sort()).toEqual([
+      'reading_answer',
       'reading_detail',
+      'reading_feedback',
       'reading_list',
       'reading_profiles',
     ]);
     const ok = await rpc('tools/call', { name: 'reading_profiles', arguments: {} });
     expect(ok.result?.isError).toBeUndefined();
-    for (const name of ['health_list', 'bank_months', 'reading_link'])
+    for (const name of ['health_list', 'bank_months', 'reading_link', 'reading_mu_sync', 'reading_sync'])
       expect((await rpc('tools/call', { name, arguments: {} })).error?.code).toBe(-32602);
   });
 

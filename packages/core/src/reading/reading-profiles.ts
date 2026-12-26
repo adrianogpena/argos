@@ -40,39 +40,82 @@ export const inProfile = (p: Profile, mediaId: number, have: ReadonlySet<string>
 export const hasTag = (themes: Theme[], have: ReadonlySet<string>): boolean => count(themes, have) > 0;
 
 export interface Suggestion {
-  /** Obra da lista que levou à sugestão. */
+  /** Obra lida que levou à sugestão. */
   from: string;
   title: string;
   url: string;
   by: 'anilist' | 'mu_users' | 'mu_category';
   votes: number;
+  /** Peso da obra de origem (`TASTE_WEIGHT`): 2 gostou muito, 1 gostou, -1 odiou. */
+  weight: number;
+  mediaId: number | null;
+  muId: number | null;
 }
 
 export interface Candidate {
   title: string;
   score: number;
   from: string[];
+  /** Obras odiadas de onde leitores também a indicam. */
+  against: string[];
   urls: string[];
+  mediaId: number | null;
+  muId: number | null;
 }
 
 /** A recomendação por categoria do MangaUpdates é automática e repete a mesma obra em muitas: vale isto uma vez só, sem somar. */
 const AUTO_SCORE = 0.25;
 
-/** Junta as sugestões da mesma obra, tira as que já estão na lista e ordena por quantas obras levam a ela por indicação de leitores. */
+const sum = (xs: Iterable<number>): number => [...xs].reduce((a, b) => a + b, 0);
+
+/**
+ * Junta as sugestões da mesma obra, tira as já respondidas ou da lista e ordena pela soma dos pesos das obras de onde
+ * leitores a indicam. Obra odiada só desconta: sozinha não gera candidata, e a sugestão automática dela não conta.
+ */
 export const rankSuggestions = (suggestions: Suggestion[], owned: Iterable<string>): Candidate[] => {
   const mine = new Set([...owned].map(normTitle));
-  const by = new Map<string, { title: string; votes: number; from: Map<string, boolean>; urls: Set<string> }>();
+  type Entry = Pick<Candidate, 'title' | 'mediaId' | 'muId'> & {
+    votes: number;
+    /** Peso das indicações de leitores por obra de origem (0 = só sugestão automática). */
+    from: Map<string, number>;
+    against: Map<string, number>;
+    urls: Set<string>;
+  };
+  const by = new Map<string, Entry>();
   for (const s of suggestions) {
     const key = normTitle(s.title);
-    if (!key || mine.has(key)) continue;
-    const c = by.get(key) ?? { title: s.title, votes: 0, from: new Map(), urls: new Set() };
-    c.from.set(s.from, c.from.get(s.from) || s.by !== 'mu_category');
-    if (s.by === 'anilist') c.votes += s.votes;
+    const direct = s.by !== 'mu_category';
+    if (!key || mine.has(key) || !s.weight || (s.weight < 0 && !direct)) continue;
+    const c: Entry = by.get(key) ?? {
+      title: s.title,
+      mediaId: null,
+      muId: null,
+      votes: 0,
+      from: new Map(),
+      against: new Map(),
+      urls: new Set(),
+    };
+    if (s.weight < 0) c.against.set(s.from, s.weight);
+    else {
+      c.from.set(s.from, Math.max(c.from.get(s.from) ?? 0, direct ? s.weight : 0));
+      if (s.by === 'anilist') c.votes += s.votes;
+    }
+    c.mediaId ??= s.mediaId;
+    c.muId ??= s.muId;
     c.urls.add(s.url);
     by.set(key, c);
   }
   return [...by.values()]
-    .map((c) => ({ ...c, score: [...c.from.values()].filter(Boolean).length || AUTO_SCORE }))
+    .filter((c) => c.from.size)
+    .map((c) => ({ ...c, score: (sum(c.from.values()) || AUTO_SCORE) + sum(c.against.values()) }))
     .sort((a, b) => b.score - a.score || b.votes - a.votes || a.title.localeCompare(b.title))
-    .map((c) => ({ title: c.title, score: c.score, from: [...c.from.keys()], urls: [...c.urls] }));
+    .map((c) => ({
+      title: c.title,
+      score: c.score,
+      from: [...c.from.keys()],
+      against: [...c.against.keys()],
+      urls: [...c.urls],
+      mediaId: c.mediaId,
+      muId: c.muId,
+    }));
 };

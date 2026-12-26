@@ -42,6 +42,10 @@ export interface MuWork {
 
 const TYPE: Record<Kind, string> = { manga: 'Manga', manhwa: 'Manhwa', manhua: 'Manhua', novel: 'Novel' };
 
+/** Tipo do MangaUpdates (Manga, Manhwa...) no nosso; `null` para os que não temos (Artbook, Doujinshi...). */
+export const muKind = (type: string | null | undefined): Kind | null =>
+  (Object.keys(TYPE) as Kind[]).find((k) => TYPE[k] === type) ?? null;
+
 export const normTitle = (s: string): string =>
   s
     .replace(/\((novel|manga|manhwa|manhua)\)\s*$/i, '')

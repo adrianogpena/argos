@@ -2,12 +2,10 @@ import {
   hasTag,
   inProfile,
   LINK_RULE,
-  MIN_TAG_RANK,
-  type Profile,
   rankSuggestions,
-  readingTaste,
-  type Status,
   type Suggestion,
+  TASTE_WEIGHT,
+  type Taste,
   THEME_SOURCES,
   type Theme,
   workLink,
@@ -15,6 +13,7 @@ import {
 import { z } from 'zod';
 import type { D1, Stmt } from './d1.js';
 import { all } from './modules.js';
+import { loadProfiles, loadThemes, loadWorks, pickProfile, type Work } from './reading-works.js';
 import type { Tool } from './tools.js';
 import { audit } from './write.js';
 
@@ -87,74 +86,49 @@ export const planReadingProfiles = async (
   };
 };
 
-type Work = {
-  mediaId: number;
-  title: string;
-  kind: string;
-  status: Status;
-  progress: number;
-  url: string | null;
-  muUrl: string | null;
-  lastReadAt: string | null;
-};
-type ProfileRow = { name: string; any_of: string; two_of: string; media_ids: string };
-
 const pct = (n: number, of: number): number | null => (of ? Math.round((n / of) * 100) : null);
 
-/** Temas de cada obra, só entre os que os perfis e as tags usam. */
-const loadThemes = async (db: D1, wanted: Theme[]): Promise<Map<number, Set<string>>> => {
-  const list = (source: Theme['source']): string =>
-    JSON.stringify([...new Set(wanted.filter((t) => t.source === source).map((t) => t.name))]);
-  const rows = await all<{ media_id: number; k: string }>(
-    db,
-    `SELECT media_id, 'anilist_genre:' || genre AS k FROM reading_media_genres WHERE genre IN (SELECT value FROM json_each(?))
-     UNION ALL
-     SELECT mt.media_id, 'anilist_tag:' || t.name FROM reading_media_tags mt JOIN reading_tags t ON t.id = mt.tag_id
-       WHERE mt.rank >= ${MIN_TAG_RANK} AND t.name IN (SELECT value FROM json_each(?))
-     UNION ALL
-     SELECT u.media_id, 'mangaupdates_category:' || json_extract(c.value, '$.name') FROM reading_mu u, json_each(u.categories) c
-       WHERE json_extract(c.value, '$.votes') > 0 AND json_extract(c.value, '$.name') IN (SELECT value FROM json_each(?))`,
-    ...THEME_SOURCES.map(list),
-  );
-  const by = new Map<number, Set<string>>();
-  for (const r of rows) by.set(r.media_id, (by.get(r.media_id) ?? new Set()).add(r.k));
-  return by;
-};
+/** Obras que contam nos números: as que têm um gosto conhecido. */
+type Read = Work & { taste: Taste };
+const isLiked = (w: Read): boolean => TASTE_WEIGHT[w.taste] > 0;
 
-const loadSuggestions = async (db: D1, liked: Work[]): Promise<{ suggestions: Suggestion[]; owned: string[] }> => {
-  const ids = JSON.stringify(liked.map((w) => w.mediaId));
-  const titles = new Map(liked.map((w) => [w.mediaId, w.title]));
-  const rows = await all<Omit<Suggestion, 'from'> & { media_id: number }>(
+type RecRow = Omit<Suggestion, 'from' | 'weight'> & { key: number };
+
+/** Sugestões que partem das obras com peso: as gostadas do perfil e todas as odiadas. */
+const loadSuggestions = async (db: D1, sources: Read[], works: Work[]): Promise<Suggestion[]> => {
+  const by = new Map(sources.map((w) => [w.key, w]));
+  const outside = sources.filter((w) => !w.status && w.row).map((w) => ({ key: w.key, recs: w.row?.recommendations }));
+  const rows = await all<RecRow>(
     db,
-    `SELECT media_id, title, 'https://anilist.co/manga/' || other_id AS url, 'anilist' AS "by", rating AS votes
+    `WITH recs AS (
+       SELECT media_id AS key, recommendations AS list FROM reading_mu
+         WHERE recommendations IS NOT NULL AND media_id IN (SELECT value FROM json_each(?1))
+       UNION ALL SELECT json_extract(value, '$.key'), json_extract(value, '$.recs') FROM json_each(?2))
+     SELECT media_id AS key, title, 'https://anilist.co/manga/' || other_id AS url, 'anilist' AS "by", rating AS votes,
+         other_id AS mediaId, NULL AS muId
        FROM reading_media_links
        WHERE relation = 'RECOMMENDATION' AND type = 'MANGA' AND rating > 0 AND title IS NOT NULL
          AND media_id IN (SELECT value FROM json_each(?1))
-         AND other_id NOT IN (SELECT CAST(source_id AS INTEGER) FROM reading_items WHERE source = 'anilist')
      UNION ALL
-     SELECT u.media_id, json_extract(r.value, '$.title'), json_extract(r.value, '$.url'),
-         CASE json_extract(r.value, '$.by') WHEN 'users' THEN 'mu_users' ELSE 'mu_category' END, 0
-       FROM reading_mu u, json_each(u.recommendations) r
-       WHERE u.media_id IN (SELECT value FROM json_each(?1)) AND json_extract(r.value, '$.url') IS NOT NULL
-         AND json_extract(r.value, '$.id') NOT IN (SELECT mu_id FROM reading_mu WHERE mu_id IS NOT NULL)`,
-    ids,
+     SELECT recs.key, json_extract(r.value, '$.title'), json_extract(r.value, '$.url'),
+         CASE json_extract(r.value, '$.by') WHEN 'users' THEN 'mu_users' ELSE 'mu_category' END, 0,
+         NULL, json_extract(r.value, '$.id')
+       FROM recs, json_each(recs.list) r WHERE json_extract(r.value, '$.url') IS NOT NULL`,
+    JSON.stringify([...by.keys()]),
+    JSON.stringify(outside),
   );
-  const owned = await all<{ t: string }>(
-    db,
-    `SELECT title AS t FROM reading_items
-     UNION SELECT title_english FROM reading_media WHERE title_english IS NOT NULL
-     UNION SELECT title FROM reading_mu WHERE title IS NOT NULL AND mu_id IS NOT NULL
-     UNION SELECT s.value FROM reading_media m, json_each(m.synonyms) s`,
-  );
-  return {
-    suggestions: rows.map(({ media_id, ...r }) => ({ ...r, from: titles.get(media_id) ?? '' })),
-    owned: owned.map((o) => o.t),
-  };
+  const mediaIds = new Set(works.map((w) => w.mediaId));
+  const muIds = new Set(works.map((w) => w.muId));
+  return rows.flatMap(({ key, ...r }) => {
+    const w = by.get(key);
+    const known = (r.mediaId !== null && mediaIds.has(r.mediaId)) || (r.muId !== null && muIds.has(r.muId));
+    return w && !known ? [{ ...r, from: w.link, weight: TASTE_WEIGHT[w.taste] }] : [];
+  });
 };
 
 export const readingProfilesTool = (): Tool => ({
   name: 'reading_profiles',
-  description: `${LINK_RULE} Perfis de leitor do dono: ponto de partida para recomendar mangá, manhwa, manhua ou novel. Sem profile, lista os perfis com os temas que os definem (os nomes de busca no AniList e no MangaUpdates), as tags vinculadas e os números. Com profile (o nome), traz também as obras do perfil e candidates: obras fora da lista que o AniList e o MangaUpdates sugerem a partir das obras gostadas dele (score = quantas levam a ela por indicação de leitores; 0.25 = só sugestão automática; cite as fontes com o link). liked = concluída, relendo ou lida no último ano; stopped = largada, pausada ou parada há mais de um ano. tags: kind base define o perfil, linked costuma aparecer nele (sharePct = % das gostadas do perfil; likedPct = % de gostadas entre todas as obras com a tag). Os temas das obras paradas não são o motivo de o dono ter parado: não os use para descartar obras. Antes de recomendar, confira a obra na web e, com reading_list, se ela já está na lista.`,
+  description: `${LINK_RULE} Perfis de leitor do dono: ponto de partida para recomendar mangá, manhwa, manhua ou novel. Sem profile, lista os perfis com os temas que os definem (os nomes de busca no AniList e no MangaUpdates), as tags vinculadas e os números. Com profile (o nome), traz também as obras do perfil e candidates: obras fora da lista e ainda sem resposta do dono que o AniList e o MangaUpdates sugerem a partir das obras gostadas dele (score = soma das obras de onde leitores a indicam: 2 se o dono gostou muito, 1 se gostou, -1 se odiou, estas em against; 0.25 = só sugestão automática; cite as fontes com o link). taste: a avaliação do dono (loved, liked, indifferent, hated) ou, sem ela, liked = concluída, relendo ou lida no último ano e stopped = largada, pausada ou parada há mais de um ano; o número liked inclui loved. tags: kind base define o perfil, linked costuma aparecer nele (sharePct = % das gostadas do perfil; likedPct = % de gostadas entre todas as obras com a tag). Os temas das obras paradas não são o motivo de o dono ter parado: não os use para descartar obras. Antes de recomendar, confira a obra na web; se ela não veio de candidates, confira com reading_feedback (title) se o dono já a leu ou já respondeu. Se o dono pedir algo que já guardou para ler, use reading_feedback com show later. Quando ele disser o que achou de uma recomendação, grave com reading_answer (passe o mediaId e o muId da candidata).`,
   schema: z.object({
     profile: z.string().max(60).optional(),
     limit: z.number().int().min(1).max(100).default(30),
@@ -162,18 +136,8 @@ export const readingProfilesTool = (): Tool => ({
   readOnly: true,
   run: async (args, { db, now }) => {
     const { profile, limit } = args as { profile?: string; limit: number };
-    const profiles: Profile[] = (
-      await all<ProfileRow>(db, 'SELECT name, any_of, two_of, media_ids FROM reading_profiles ORDER BY sort')
-    ).map((r) => ({
-      name: r.name,
-      anyOf: JSON.parse(r.any_of),
-      twoOf: JSON.parse(r.two_of),
-      mediaIds: JSON.parse(r.media_ids),
-    }));
-    const asked = profile?.trim().toLowerCase();
-    const chosen = asked ? profiles.filter((p) => p.name.toLowerCase() === asked) : profiles;
-    if (asked && !chosen.length)
-      throw new Error(`perfil não encontrado; os perfis são: ${profiles.map((p) => p.name).join(', ')}`);
+    const profiles = await loadProfiles(db);
+    const chosen = profile ? [pickProfile(profiles, profile)] : profiles;
     const tags = new Map(
       (await all<{ name: string; themes: string }>(db, 'SELECT name, themes FROM reading_profile_tags')).map((t) => [
         t.name,
@@ -184,38 +148,31 @@ export const readingProfilesTool = (): Tool => ({
       db,
       'SELECT profile, tag, kind FROM reading_profile_links ORDER BY profile, sort',
     );
-    const works = await all<Work>(
+    const works = await loadWorks(db, now());
+    const have = await loadThemes(
       db,
-      `SELECT CAST(i.source_id AS INTEGER) AS mediaId, i.title, i.kind, i.status, i.progress, i.url, u.url AS muUrl, a.last AS lastReadAt
-       FROM reading_items i LEFT JOIN reading_mu u ON u.media_id = CAST(i.source_id AS INTEGER)
-       LEFT JOIN (SELECT media_id, max(at) AS last FROM reading_activity
-         WHERE status LIKE 'read %' OR status LIKE 'reread%' OR status = 'completed' GROUP BY media_id) a
-         ON a.media_id = CAST(i.source_id AS INTEGER)
-       WHERE i.source = 'anilist' ORDER BY a.last DESC, i.title`,
+      [...profiles.flatMap((p) => [...p.anyOf, ...p.twoOf]), ...[...tags.values()].flat()],
+      works,
     );
-    const have = await loadThemes(db, [
-      ...profiles.flatMap((p) => [...p.anyOf, ...p.twoOf]),
-      ...[...tags.values()].flat(),
-    ]);
     const none: ReadonlySet<string> = new Set();
-    const of = (w: Work): ReadonlySet<string> => have.get(w.mediaId) ?? none;
-    const t = now();
-    const read = works.flatMap((w) => {
-      const taste = readingTaste(w.status, w.lastReadAt, t);
-      return taste ? [{ ...w, taste }] : [];
-    });
+    const of = (w: Work): ReadonlySet<string> => have.get(w.key) ?? none;
+    const read = works.filter((w): w is Read => w.taste !== null);
     const tagRate = (themes: Theme[]): number | null => {
       const xs = read.filter((w) => hasTag(themes, of(w)));
-      return pct(xs.filter((w) => w.taste === 'liked').length, xs.length);
+      return pct(xs.filter(isLiked).length, xs.length);
     };
     const items = chosen.map((p) => {
-      const mine = read.filter((w) => inProfile(p, w.mediaId, of(w)));
-      const liked = mine.filter((w) => w.taste === 'liked');
+      const mine = read.filter((w) => inProfile(p, w.key, of(w)));
+      const liked = mine.filter(isLiked);
+      const n = (t: Taste): number => mine.filter((w) => w.taste === t).length;
       return {
         name: p.name,
         works: mine.length,
         liked: liked.length,
-        stopped: mine.length - liked.length,
+        loved: n('loved'),
+        indifferent: n('indifferent'),
+        hated: n('hated'),
+        stopped: n('stopped'),
         anyOf: p.anyOf,
         twoOf: p.twoOf,
         tags: links
@@ -234,40 +191,36 @@ export const readingProfilesTool = (): Tool => ({
       };
     });
     const strip = ({ mine: _m, likedWorks: _l, ...x }: (typeof items)[number]) => x;
-    if (!asked)
+    if (!profile)
       return {
         ok: true,
         rule: LINK_RULE,
         works: read.length,
-        liked: read.filter((w) => w.taste === 'liked').length,
-        withoutProfile: read.filter((w) => !profiles.some((p) => inProfile(p, w.mediaId, of(w)))).length,
+        liked: read.filter(isLiked).length,
+        withoutProfile: read.filter((w) => !profiles.some((p) => inProfile(p, w.key, of(w)))).length,
         profiles: items.map(strip),
       };
     const one = items[0] as (typeof items)[number];
-    const { suggestions, owned } = await loadSuggestions(db, one.likedWorks);
-    const link = (w: Work): string => workLink(w.title, [w.muUrl, w.url, `https://anilist.co/manga/${w.mediaId}`]);
-    const linkOf = new Map(one.likedWorks.map((w) => [w.title, link(w)]));
+    const sources = [...one.likedWorks, ...read.filter((w) => w.taste === 'hated')];
+    const suggestions = await loadSuggestions(db, sources, works);
+    const manual = await all<{ title: string }>(db, "SELECT title FROM reading_items WHERE source <> 'anilist'");
     return {
       ok: true,
       rule: LINK_RULE,
       profile: strip(one),
       items: one.mine.map((w) => ({
         mediaId: w.mediaId,
-        link: link(w),
+        muId: w.muId,
+        link: w.link,
         kind: w.kind,
         status: w.status,
         progress: w.progress,
         lastReadAt: w.lastReadAt,
         taste: w.taste,
       })),
-      candidates: rankSuggestions(suggestions, owned)
+      candidates: rankSuggestions(suggestions, [...works.flatMap((w) => w.titles), ...manual.map((m) => m.title)])
         .slice(0, limit)
-        .map(({ title, score, from, urls }) => ({
-          link: workLink(title, urls),
-          score,
-          from: from.map((f) => linkOf.get(f) ?? f),
-          urls,
-        })),
+        .map(({ title, urls, ...c }) => ({ link: workLink(title, urls), ...c, urls })),
     };
   },
 });

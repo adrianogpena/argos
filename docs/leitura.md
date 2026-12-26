@@ -35,15 +35,36 @@ O AniList é a fonte do que o dono lê (status, progresso, datas). O MangaUpdate
 Vários perfis por tema, cada um com os temas que o definem e as tags vinculadas (nomes em inglês, como nos sites). Os perfis ficam só no banco (migração `0012`: `reading_profiles`, `reading_profile_tags`, `reading_profile_links`).
 
 - **Obra no perfil**: tem um tema de `any_of`, dois de `two_of`, ou foi vinculada à mão (`media_ids`). É calculado na consulta, então uma obra nova entra sozinha. Tag do AniList vale com `rank` a partir de 60; categoria do MangaUpdates, com voto positivo.
-- **Gostou ou parou** (`readingTaste`): gostou = concluída, relendo ou lida no último ano; parou = largada, pausada ou "Reading" parada há mais de um ano. Planejada não conta.
-- **Ferramenta `reading_profiles`**: sem `profile`, o resumo; com `profile`, também as obras e as candidatas (recomendações do AniList e do MangaUpdates para as obras gostadas, sem as que já estão na lista).
+- **Gostou ou parou** (`readingTaste`), quando o dono não avaliou a obra: gostou = concluída, relendo ou lida no último ano; parou = largada, pausada ou "Reading" parada há mais de um ano. Planejada não conta.
+- **Ferramenta `reading_profiles`**: sem `profile`, o resumo; com `profile`, também as obras e as candidatas (recomendações do AniList e do MangaUpdates para as obras gostadas, sem as que já estão na lista ou já têm resposta).
 - **Toda obra citada com link** (decisão do dono): as ferramentas `reading_list`, `reading_detail` e `reading_profiles` devolvem `link`, a obra já em Markdown (`workLink`: MangaUpdates e, na falta, AniList), também nas obras de base (`from`), e a regra `LINK_RULE` na descrição e na resposta. Vale para qualquer menção, mesmo repetida na frase.
 - **Trocar os perfis**: `npm run argos -- push reading-profiles <arquivo>` (`{profiles, tags}`; simula, `--apply` grava). Troca todos de uma vez.
 - **Decisão do dono**: não há tags "a evitar"; os temas das obras paradas não foram o motivo de parar.
 
-### No Claude do celular
+## Respostas do dono
 
-O conector é adicionado em `claude.ai/customize/connectors` (a conta leva para o app): URL do Worker terminada em `/mcp` (a mesma do `.mcp.json`; o site não repassa `/mcp`); em "Sign-in method", "API key", enviado como `Authorization: Bearer`. O token é de um aparelho próprio, para poder ser revogado sozinho, de escopo `reading` (coluna `devices.area`, migração `0013`): só alcança `/mcp` e, nele, só as ferramentas `reading_*` que não gravam. Para criar: `npm run argos -- device pair --scope=reading --name=Celular`, que grava em `~/.argos/v2/prod.reading.env`.
+Definição aprovada em 2026-12-26. Tabela `reading_answers` (migração `0014`), uma linha por obra, separada de `reading_items`: a importação do AniList nunca a altera.
+
+| Resposta (`answer`) | Efeito nas próximas recomendações |
+|---|---|
+| `not_interested` | sai para sempre, até desfazer; nenhum outro efeito |
+| `later` (ler depois) | sai das candidatas e entra na lista, junto com as "planning" do AniList |
+| `loved` (gostei muito) | conta como gostada no perfil; cada indicação de leitores a partir dela vale 2 |
+| `liked` (gostei) | igual, vale 1 (como as gostadas sem avaliação) |
+| `indifferent` | não sugere nada |
+| `hated` | não sugere nada e desconta 1 do que leitores indicam a partir dela; nunca por tema |
+| `forgot` (li, não lembro) | não sugere nada e fica fora dos números do perfil |
+
+- **A avaliação manda no status** (`tasteOf`), também nas obras do AniList. Sem resposta vale `readingTaste`.
+- **Situação** (`reading`, `finished`, `stopped`): opcional e sem efeito no cálculo. Sozinha ("comecei a ler") tira a obra de "ler depois". Lida fora do AniList sem avaliação não influencia nada. `reason` é só anotação.
+- **Caducam** "ler depois" e "não me interessa" quando o AniList mostra que a obra foi começada.
+- **Mesma obra** (`sameWork`): id do AniList ou do MangaUpdates; sem id em comum, mesmo tipo e título igual.
+- **Obra fora do AniList**: a ficha do MangaUpdates (gêneros, categorias, recomendações) fica guardada na resposta, sem atualização pelo Cron. Os gêneros de lá valem como os de mesmo nome do AniList; as tags do AniList não existem, então ela pode não entrar em nenhum perfil.
+- **Ferramentas**: `reading_answer` grava (até 50 por vez, cerca de 10 com busca no MangaUpdates; o resto volta em `pending`); `reading_feedback` consulta (`later`, `not_interested`, `rated`, `unrated`, `all`; filtros por título, perfil e tipo). `unrated` serve para avaliar aos poucos o que já está na lista.
+
+## No Claude do celular
+
+O conector é adicionado em `claude.ai/customize/connectors` (a conta leva para o app): URL do Worker terminada em `/mcp` (a mesma do `.mcp.json`; o site não repassa `/mcp`); em "Sign-in method", "API key", enviado como `Authorization: Bearer`. O token é de um aparelho próprio, para poder ser revogado sozinho, de escopo `reading` (coluna `devices.area`, migração `0013`): só alcança `/mcp` e, nele, só as ferramentas `reading_*` que não gravam e a `reading_answer`. Para criar: `npm run argos -- device pair --scope=reading --name=Celular`, que grava em `~/.argos/v2/prod.reading.env`.
 
 ## Atualizar a lista
 

@@ -14,9 +14,9 @@ import { all } from './modules.js';
 import type { Tool } from './tools.js';
 import { audit } from './write.js';
 
-const MU_API = 'https://api.mangaupdates.com/v1/series';
+export const MU_API = 'https://api.mangaupdates.com/v1/series';
 /** A política de uso da API pede um User-Agent com o nome do app e um contato. */
-const HEADERS = {
+export const HEADERS = {
   'content-type': 'application/json',
   accept: 'application/json',
   'user-agent': 'Argos/2.0 (+https://argos-ejb.pages.dev)',
@@ -24,7 +24,7 @@ const HEADERS = {
 /** Pedidos por execução (o plano grátis da Cloudflare limita 50 por invocação, divididos com os outros jobs). */
 export const MU_MAX_REQUESTS = 20;
 /** Buscas permitidas: cerca de 2 por segundo. */
-const PAUSE_MS = 600;
+export const PAUSE_MS = 600;
 const DETAIL_TRIES = 3;
 /** Títulos buscados (romanizado, inglês, original): a busca pelo romanizado sozinho perde muitas fichas. */
 const SEARCH_TITLES = 3;
@@ -52,13 +52,13 @@ type Result = {
   candidates: Candidate[] | null;
 };
 
-class MuError extends Error {
+export class MuError extends Error {
   constructor(readonly status: number) {
     super(`MangaUpdates respondeu ${status}`);
   }
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
+export const sleep = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 
 type Work = MuWork & { mediaId: number; title: string; muId: number | null; match: MuMatch | null };
 

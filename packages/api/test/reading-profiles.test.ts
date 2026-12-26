@@ -114,7 +114,10 @@ describe('perfis de leitura', () => {
         link: '[Obra Nova](https://anilist.co/manga/50)',
         score: 1,
         from: ['[Obra Um](https://www.mangaupdates.com/series/um)'],
+        against: [],
         urls: ['https://anilist.co/manga/50'],
+        mediaId: 50,
+        muId: null,
       },
     ]);
     await expect(s.run({ profile: 'nada' })).rejects.toThrow(/Food & Travel/);

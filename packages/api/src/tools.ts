@@ -28,6 +28,7 @@ import {
 } from './import.js';
 import { all, receiptsCompare, receiptsReport } from './modules.js';
 import { type Fetcher, readingDetailTool, readingListTool, readingTools } from './reading.js';
+import { answerTools } from './reading-answers.js';
 import { type MuFetch, muTools } from './reading-mu.js';
 import { readingProfilesTool } from './reading-profiles.js';
 import { loadStatus } from './system.js';
@@ -505,5 +506,6 @@ export const TOOLS: Tool[] = [
   readingListTool(),
   readingDetailTool(),
   readingProfilesTool(),
+  ...answerTools(() => globalThis.fetch as unknown as MuFetch),
   ...muTools(() => globalThis.fetch as unknown as MuFetch),
 ];
