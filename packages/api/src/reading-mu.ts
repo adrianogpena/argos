@@ -157,9 +157,11 @@ export const syncMu = async (db: D1, o: MuOptions, deviceId: string | null) => {
   const max = o.maxRequests ?? MU_MAX_REQUESTS;
   const pause = o.pause ?? sleep;
   let used = 0;
+  // Solto de `o`: no Workers, chamar o fetch global como método dá "Illegal invocation".
+  const { fetch } = o;
   const ask = async <T>(path: string, body?: object): Promise<T> => {
     if (used++) await pause(PAUSE_MS);
-    const res = await o.fetch(`${MU_API}/${path}`, {
+    const res = await fetch(`${MU_API}/${path}`, {
       method: body ? 'POST' : 'GET',
       headers: HEADERS,
       ...(body ? { body: JSON.stringify(body) } : {}),
