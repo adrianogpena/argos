@@ -13,7 +13,7 @@ const newCode = (): string =>
 
 const pairSchema = z.object({
   name: z.string().trim().min(1).max(40),
-  scope: z.enum(['app', 'mcp', 'cli', 'admin']),
+  scope: z.enum(['app', 'mcp', 'cli', 'admin', 'reading']),
 });
 const redeemSchema = z.object({ code: z.string().min(6).max(20) });
 
@@ -67,7 +67,7 @@ export const deviceRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     await db.batch([
       db
         .prepare(
-          'INSERT INTO devices (id, name, scope, token_hash, created_at) SELECT ?, name, scope, ?, ? FROM pairing_codes WHERE code_hash = ? AND used_at IS NULL AND expires_at > ?',
+          "INSERT INTO devices (id, name, scope, area, token_hash, created_at) SELECT ?, name, iif(scope = 'reading', 'mcp', scope), iif(scope = 'reading', 'reading', NULL), ?, ? FROM pairing_codes WHERE code_hash = ? AND used_at IS NULL AND expires_at > ?",
         )
         .bind(id, await sha256Hex(token), iso, hash, iso),
       db
@@ -76,7 +76,10 @@ export const deviceRoutes = (app: Hono<AppEnv>, now: Clock): void => {
         )
         .bind(iso, hash, id),
     ]);
-    const dev = await db.prepare('SELECT scope FROM devices WHERE id = ?').bind(id).first<{ scope: string }>();
+    const dev = await db
+      .prepare('SELECT coalesce(area, scope) AS scope FROM devices WHERE id = ?')
+      .bind(id)
+      .first<{ scope: string }>();
     if (!dev) {
       await recordFailure(db, key, t, fail);
       return c.json(err('auth', 'invalid or expired code'), 401);
@@ -90,7 +93,7 @@ export const deviceRoutes = (app: Hono<AppEnv>, now: Clock): void => {
 
   app.get('/api/devices', requireScope('admin'), async (c) => {
     const { results } = await c.env.DB.prepare(
-      'SELECT id, name, scope, created_at AS createdAt, last_seen_at AS lastSeenAt, revoked_at AS revokedAt FROM devices ORDER BY created_at, id',
+      'SELECT id, name, coalesce(area, scope) AS scope, created_at AS createdAt, last_seen_at AS lastSeenAt, revoked_at AS revokedAt FROM devices ORDER BY created_at, id',
     ).all();
     return c.json({ ok: true, items: results });
   });

@@ -49,6 +49,31 @@ describe('pareamento', () => {
     expect((await pair(h, (await h.addDevice('mcp')).token, 'app')).status).toBe(403);
   });
 
+  it('escopo reading: só admin pareia; só alcança /mcp e as ferramentas de Leitura que não gravam', async () => {
+    const h = harness();
+    const admin = await h.addDevice('admin');
+    expect((await pair(h, (await h.addDevice('app')).token, 'reading')).status).toBe(403);
+    const { code } = (await (await pair(h, admin.token, 'reading')).json()) as { code: string };
+    const red = await h.req('/api/pair/redeem', { method: 'POST', body: { code } });
+    const { token, scope } = (await red.json()) as { token: string; scope: string };
+    expect(scope).toBe('reading');
+    for (const path of ['/api/me', '/api/status', '/api/expenses', '/api/export', '/api/devices'])
+      expect((await h.req(path, { token })).status).toBe(403);
+    const rpc = async (method: string, params = {}) =>
+      (await (
+        await h.req('/mcp', { method: 'POST', token, body: { jsonrpc: '2.0', id: 1, method, params } })
+      ).json()) as { result?: { tools?: { name: string }[]; isError?: boolean }; error?: { code: number } };
+    expect((await rpc('tools/list')).result?.tools?.map((t) => t.name).sort()).toEqual([
+      'reading_detail',
+      'reading_list',
+      'reading_profiles',
+    ]);
+    const ok = await rpc('tools/call', { name: 'reading_profiles', arguments: {} });
+    expect(ok.result?.isError).toBeUndefined();
+    for (const name of ['health_list', 'bank_months', 'reading_link'])
+      expect((await rpc('tools/call', { name, arguments: {} })).error?.code).toBe(-32602);
+  });
+
   it('valida o corpo do pareamento', async () => {
     const h = harness();
     const admin = await h.addDevice('admin');

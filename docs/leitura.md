@@ -42,7 +42,7 @@ Vários perfis por tema, cada um com os temas que o definem e as tags vinculadas
 
 ### No Claude do celular
 
-O conector é adicionado em `claude.ai/customize/connectors` (a conta leva para o app): URL do Worker terminada em `/mcp` (a mesma do `.mcp.json`; o site não repassa `/mcp`); em "Sign-in method", "API key", enviado como `Authorization: Bearer`. O token é de um aparelho próprio, de escopo `mcp`, para poder ser revogado sozinho; esse escopo alcança todas as ferramentas, não só as de leitura.
+O conector é adicionado em `claude.ai/customize/connectors` (a conta leva para o app): URL do Worker terminada em `/mcp` (a mesma do `.mcp.json`; o site não repassa `/mcp`); em "Sign-in method", "API key", enviado como `Authorization: Bearer`. O token é de um aparelho próprio, para poder ser revogado sozinho, de escopo `reading` (coluna `devices.area`, migração `0013`): só alcança `/mcp` e, nele, só as ferramentas `reading_*` que não gravam. Para criar: `npm run argos -- device pair --scope=reading --name=Celular`, que grava em `~/.argos/v2/prod.reading.env`.
 
 ## Atualizar a lista
 

@@ -28,10 +28,15 @@ const listing = TOOLS.map((t) => {
   };
 });
 
+/** O escopo reading (token do celular) só alcança as ferramentas de Leitura que não gravam. */
+const allowed = (scope: string, t: { name: string; readOnly: boolean }): boolean =>
+  scope !== 'reading' || (t.readOnly && t.name.startsWith('reading_'));
+const READING = new Set(TOOLS.filter((t) => allowed('reading', t)).map((t) => t.name));
+
 const isMsg = (m: unknown): m is Msg =>
   !!m && typeof m === 'object' && (m as Msg).jsonrpc === '2.0' && typeof (m as Msg).method === 'string';
 
-const handle = async (m: Msg, ctx: ToolCtx): Promise<unknown | null> => {
+const handle = async (m: Msg, ctx: ToolCtx, scope: string): Promise<unknown | null> => {
   const hasId = m.id !== undefined && m.id !== null;
   if (!hasId) return null;
   const id = m.id as Id;
@@ -47,9 +52,9 @@ const handle = async (m: Msg, ctx: ToolCtx): Promise<unknown | null> => {
     case 'ping':
       return rpcOk(id, {});
     case 'tools/list':
-      return rpcOk(id, { tools: listing });
+      return rpcOk(id, { tools: scope === 'reading' ? listing.filter((t) => READING.has(t.name)) : listing });
     case 'tools/call': {
-      const tool = TOOLS.find((t) => t.name === m.params?.name);
+      const tool = TOOLS.find((t) => t.name === m.params?.name && allowed(scope, t));
       if (!tool) return rpcError(id, -32602, 'unknown tool');
       const args = tool.schema.safeParse(m.params?.arguments ?? {});
       if (!args.success)
@@ -68,7 +73,7 @@ const handle = async (m: Msg, ctx: ToolCtx): Promise<unknown | null> => {
 export const mcpRoutes = (app: Hono<AppEnv>, now: Clock): void => {
   const ctx = (c: Context<AppEnv>): ToolCtx => ({ db: c.env.DB, now, deviceId: c.get('deviceId') });
 
-  app.use('/mcp', sameOrigin, authenticate(now), requireScope('mcp', 'admin'));
+  app.use('/mcp', sameOrigin, authenticate(now), requireScope('mcp', 'admin', 'reading'));
 
   app.post('/mcp', async (c) => {
     const raw = await c.req.text();
@@ -82,12 +87,14 @@ export const mcpRoutes = (app: Hono<AppEnv>, now: Clock): void => {
     if (Array.isArray(body)) {
       if (!body.length || body.length > 20) return c.json(rpcError(null, -32600, 'invalid batch'), 400);
       const out = (
-        await Promise.all(body.map((m) => (isMsg(m) ? handle(m, ctx(c)) : rpcError(null, -32600, 'invalid request'))))
+        await Promise.all(
+          body.map((m) => (isMsg(m) ? handle(m, ctx(c), c.get('scope')) : rpcError(null, -32600, 'invalid request'))),
+        )
       ).filter((r) => r !== null);
       return out.length ? c.json(out) : c.body(null, 202);
     }
     if (!isMsg(body)) return c.json(rpcError(null, -32600, 'invalid request'), 400);
-    const res = await handle(body, ctx(c));
+    const res = await handle(body, ctx(c), c.get('scope'));
     return res === null ? c.body(null, 202) : c.json(res);
   });
 

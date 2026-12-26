@@ -46,7 +46,9 @@ export const authenticate =
     }
     const dev = m
       ? await db
-          .prepare('SELECT id, scope, last_seen_at FROM devices WHERE token_hash = ? AND revoked_at IS NULL')
+          .prepare(
+            'SELECT id, coalesce(area, scope) AS scope, last_seen_at FROM devices WHERE token_hash = ? AND revoked_at IS NULL',
+          )
           .bind(await sha256Hex(m[1] as string))
           .first<{ id: string; scope: string; last_seen_at: string | null }>()
       : null;
@@ -54,6 +56,7 @@ export const authenticate =
       await recordFailure(db, ip, t, fail);
       return c.json(err('auth', 'invalid token'), 401);
     }
+    if (dev.scope === 'reading' && c.req.path !== '/mcp') return c.json(err('auth', 'reading scope: /mcp only'), 403);
     if (!dev.last_seen_at || t - Date.parse(dev.last_seen_at) >= SEEN_EVERY_MS)
       await db
         .prepare('UPDATE devices SET last_seen_at = ? WHERE id = ?')

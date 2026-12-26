@@ -7,7 +7,7 @@ import { exportAll, push, ROUTES, type Route } from './transfer.js';
 import { parseScan, pushNet, scan, serializeScan, toRecords } from './unir.js';
 
 const DIR = join(homedir(), '.argos', 'v2');
-const SCOPES = ['app', 'mcp', 'cli', 'admin'];
+const SCOPES = ['app', 'mcp', 'cli', 'admin', 'reading'];
 const TARGETS: Record<string, string> = { ensaio: 'cli.env', prod: 'cli.prod.env' };
 
 const readEnv = (file: string): Record<string, string> => {
@@ -24,7 +24,7 @@ const readEnv = (file: string): Record<string, string> => {
 const flag = (flags: string[], name: string): string | undefined =>
   flags.find((f) => f.startsWith(`--${name}=`))?.slice(name.length + 3);
 
-const USAGE = `uso: argos device pair --scope=mcp|cli|app|admin --name=Nome [--target=prod|ensaio]
+const USAGE = `uso: argos device pair --scope=mcp|reading|cli|app|admin --name=Nome [--target=prod|ensaio]
      argos device code --scope=... --name=Nome   (só imprime o código de pareamento, para digitar no aparelho)
      argos device list|revoke <id> [--target=...]
      argos push ${ROUTES.join('|')} <arquivo> [--apply] [--target=...]   (simula sem --apply; tolls = CSV da Via Verde em latin1; reading = {entries} e reading-activity = {activities} do AniList; reading-profiles = {profiles, tags}, troca todos)
@@ -171,12 +171,12 @@ const main = async (): Promise<void> => {
   if (cmd === 'code') {
     const scope = flag(rest, 'scope') ?? '';
     const name = flag(rest, 'name') ?? '';
-    if (!SCOPES.includes(scope) || !name) throw new Error('informe --scope=app|mcp|cli|admin e --name=Nome');
+    if (!SCOPES.includes(scope) || !name) throw new Error('informe --scope=app|mcp|reading|cli|admin e --name=Nome');
     console.log(await makeCode(send, admin, name, scope));
   } else if (cmd === 'pair') {
     const scope = flag(rest, 'scope') ?? '';
     const name = flag(rest, 'name') ?? '';
-    if (!SCOPES.includes(scope) || !name) throw new Error('informe --scope=app|mcp|cli|admin e --name=Nome');
+    if (!SCOPES.includes(scope) || !name) throw new Error('informe --scope=app|mcp|reading|cli|admin e --name=Nome');
     const p = await pairDevice(send, admin, name, scope);
     mkdirSync(DIR, { recursive: true });
     const out = join(DIR, `${target}.${scope}.env`);
